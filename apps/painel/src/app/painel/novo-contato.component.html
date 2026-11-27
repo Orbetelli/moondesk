@@ -1,0 +1,63 @@
+<div class="md-sobreposicao" (click)="fechar.emit()">
+  <aside
+    class="md-gaveta"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="md-nc-titulo"
+    (click)="$event.stopPropagation()"
+  >
+    <header class="md-gaveta-topo">
+      <h2 id="md-nc-titulo" class="md-titulo">Novo contato</h2>
+      <button type="button" class="md-icone-btn" (click)="fechar.emit()" aria-label="Fechar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M6 6l12 12M18 6 6 18"></path>
+        </svg>
+      </button>
+    </header>
+
+    <label class="md-campo">
+      Nome
+      <input [value]="nome()" (input)="nome.set(valor($event))" autocomplete="off" />
+    </label>
+    @if (tentou() && !nomeValido()) {
+      <span class="md-erro">Informe o nome do contato.</span>
+    }
+
+    <label class="md-campo">
+      WhatsApp
+      <input
+        [value]="telefone()"
+        (input)="telefone.set(valor($event))"
+        placeholder="11 98765-4321"
+        inputmode="tel"
+        autocomplete="off"
+      />
+    </label>
+    @if (tentou() && !telefoneE164()) {
+      <span class="md-erro">Informe o número com DDD.</span>
+    }
+
+    <label class="md-campo">
+      E-mail (opcional)
+      <input type="email" [value]="email()" (input)="email.set(valor($event))" placeholder="nome@empresa.com" />
+    </label>
+
+    <label class="md-campo">
+      Empresa (opcional)
+      <input [value]="empresa()" (input)="empresa.set(valor($event))" placeholder="Empresa do contato" />
+    </label>
+
+    <label class="md-check">
+      <input type="checkbox" [checked]="iniciar()" (change)="iniciar.set(marcado($event))" />
+      Iniciar conversa agora
+    </label>
+    @if (iniciar()) {
+      <p class="md-dica">Para o primeiro contato, o WhatsApp exige uma mensagem modelo aprovada pela Meta.</p>
+    }
+
+    <footer class="md-gaveta-rodape">
+      <button type="button" class="md-btn primario largo" (click)="salvar()">Salvar contato</button>
+      <button type="button" class="md-btn largo" (click)="fechar.emit()">Cancelar</button>
+    </footer>
+  </aside>
+</div>

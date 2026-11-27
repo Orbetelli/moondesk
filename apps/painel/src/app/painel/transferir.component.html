@@ -1,0 +1,57 @@
+<div class="md-sobreposicao centro" (click)="fechar.emit()">
+  <div class="md-dialogo" role="dialog" aria-modal="true" aria-labelledby="md-tr-titulo" (click)="$event.stopPropagation()">
+    <header class="md-gaveta-topo">
+      <h2 id="md-tr-titulo" class="md-titulo">Transferir chamado #{{ chamado().protocolo }}</h2>
+      <button type="button" class="md-icone-btn" (click)="fechar.emit()" aria-label="Fechar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M6 6l12 12M18 6 6 18"></path>
+        </svg>
+      </button>
+    </header>
+
+    <label class="md-campo">
+      Setor
+      <select (change)="escolherSetor($event)">
+        @for (s of config.setores(); track s.id) {
+          <option [value]="s.nome" [selected]="s.nome === setor()">{{ s.nome }}</option>
+        }
+      </select>
+    </label>
+
+    <fieldset class="md-opcoes">
+      <legend>Para quem</legend>
+
+      <label class="md-opcao" [class.marcada]="atendenteId() === null">
+        <input type="radio" name="destino" [checked]="atendenteId() === null" (change)="atendenteId.set(null)" />
+        <span>
+          <strong>Fila de {{ setor() }}</strong>
+          <span class="md-opcao-sub">O próximo atendente livre do setor pega</span>
+        </span>
+      </label>
+
+      @for (a of atendentes(); track a.id) {
+        <label class="md-opcao" [class.marcada]="atendenteId() === a.id">
+          <input type="radio" name="destino" [checked]="atendenteId() === a.id" (change)="atendenteId.set(a.id)" />
+          <span>
+            <strong>{{ a.nome }}</strong>
+            <span class="md-opcao-sub">
+              <span class="md-status" [class.on]="a.online"></span>{{ a.online ? 'online' : 'offline' }}
+            </span>
+          </span>
+        </label>
+      } @empty {
+        <p class="md-dica">Nenhum outro atendente ativo em {{ setor() }}.</p>
+      }
+    </fieldset>
+
+    <label class="md-campo">
+      Nota para quem vai receber (opcional)
+      <textarea rows="3" [value]="nota()" (input)="nota.set(valor($event))" placeholder="Ex.: cliente já enviou o comprovante, falta conferir o pedido."></textarea>
+    </label>
+
+    <footer class="md-dialogo-rodape">
+      <button type="button" class="md-btn" (click)="fechar.emit()">Cancelar</button>
+      <button type="button" class="md-btn primario" (click)="confirmar()">Transferir</button>
+    </footer>
+  </div>
+</div>

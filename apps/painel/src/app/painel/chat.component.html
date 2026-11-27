@@ -1,0 +1,256 @@
+<section class="md-col md-chat" aria-label="Conversa">
+  @if (store.selecionado(); as c) {
+    <header class="md-chat-topo">
+      <div class="md-chat-quem">
+        <md-lua [fase]="sla(c).fase" [tamanho]="34" />
+        <div>
+          <div class="md-chat-nome">{{ c.contato.nome }}</div>
+          <div class="md-chat-sub">
+            {{ c.assunto }} · #{{ c.protocolo }} · {{ c.setor }} ·
+            @switch (c.status) {
+              @case ('aguardando_cliente') {
+                <span class="luna">SLA pausado · aguardando o cliente</span>
+              }
+              @case ('resolvido') {
+                <span>resolvido</span>
+              }
+              @case ('fila') {
+                <span>na fila · resolução em <span class="md-contador" [style.color]="cor(c)">{{ sla(c).rotulo }}</span></span>
+              }
+              @default {
+                <span>precisa responder · resolução em <span class="md-contador" [style.color]="cor(c)">{{ sla(c).rotulo }}</span></span>
+              }
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="md-chat-acoes">
+        @if (c.status === 'fila') {
+          <button type="button" class="md-btn primario" (click)="store.assumir(c.id)">Assumir chamado</button>
+        }
+        @if (meu(c)) {
+          <button
+            type="button"
+            class="md-btn"
+            [class.luna]="c.status === 'aguardando_cliente'"
+            [attr.aria-pressed]="c.status === 'aguardando_cliente'"
+            (click)="store.alternarAguardando(c.id)"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M9 6v12M15 6v12"></path>
+            </svg>
+            Aguardando retorno
+          </button>
+        }
+        @if (c.status !== 'resolvido') {
+          <button type="button" class="md-btn" (click)="transferirAberto.set(true)">Transferir</button>
+        }
+        @if (meu(c)) {
+          <button type="button" class="md-btn ok" (click)="store.resolver(c.id)">Resolver</button>
+        }
+      </div>
+    </header>
+
+    <!-- Prioridade, etiquetas e link de rastreio -->
+    <div class="md-chat-meta">
+      <label class="md-seletor">
+        <span class="sr-only">Prioridade</span>
+        <span class="md-prioridade" [attr.data-prioridade]="c.prioridade" aria-hidden="true"></span>
+        <select (change)="mudarPrioridade(c, $event)" [disabled]="c.status === 'resolvido'">
+          @for (p of prioridades; track p.valor) {
+            <option [value]="p.valor" [selected]="p.valor === c.prioridade">Prioridade {{ p.rotulo }}</option>
+          }
+        </select>
+      </label>
+
+      @for (e of etiquetasDo(c); track e.id) {
+        <span class="md-chip"><span class="md-chip-ponto" [attr.data-cor]="e.cor"></span>{{ e.nome }}</span>
+      }
+
+      <div class="md-menu-ancora">
+        <button
+          type="button"
+          class="md-chip acao"
+          (click)="etiquetasAbertas.set(!etiquetasAbertas())"
+          [attr.aria-expanded]="etiquetasAbertas()"
+        >
+          + Etiqueta
+        </button>
+        @if (etiquetasAbertas()) {
+          <div class="md-menu" role="menu">
+            @for (e of config.etiquetas(); track e.id) {
+              <label class="md-menu-item">
+                <input type="checkbox" [checked]="c.etiquetas.includes(e.id)" (change)="store.alternarEtiqueta(c.id, e.id)" />
+                <span class="md-chip-ponto" [attr.data-cor]="e.cor"></span>
+                {{ e.nome }}
+              </label>
+            }
+          </div>
+        }
+      </div>
+
+      <button type="button" class="md-chip acao md-chip-direita" (click)="copiarRastreio(c)" title="Copiar link de rastreio do cliente">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"></path>
+        </svg>
+        Link de rastreio
+      </button>
+    </div>
+
+    <div class="md-mensagens" #rolagem>
+      @if (c.resumoLuna) {
+        <div class="md-luna">
+          <div class="md-luna-titulo">Resumo da Luna</div>
+          <p>{{ c.resumoLuna }}</p>
+        </div>
+      }
+
+      @for (item of linhaDoTempo(c); track item.id) {
+        @switch (item.tipo) {
+          @case ('nota') {
+            <div class="md-nota">
+              <strong>Nota interna</strong> · {{ item.autor }}: {{ item.texto }}
+              <span class="md-msg-hora">{{ item.hora }}</span>
+            </div>
+          }
+          @case ('sistema') {
+            <div class="md-sistema">{{ item.texto }}</div>
+          }
+          @default {
+            <div class="md-msg" [class.minha]="item.tipo === 'atendente'">
+              @if (item.audio) {
+                <div class="md-msg-audio">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M12 3v18M7 8v8M17 6v12M3 11v2M21 10v4"></path>
+                  </svg>
+                  Áudio · {{ item.audio }} · transcrito
+                </div>
+              }
+              @if (item.anexo; as a) {
+                @if (a.tipo === 'imagem') {
+                  <a class="md-anexo-imagem" [href]="a.url" target="_blank" rel="noopener">
+                    <img [src]="a.url" [alt]="a.nome" />
+                  </a>
+                } @else {
+                  <a class="md-anexo-doc" [href]="a.url" [attr.download]="a.nome">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                      <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6"></path>
+                    </svg>
+                    <span>
+                      <span class="md-anexo-nome">{{ a.nome }}</span>
+                      <span class="md-anexo-tam">{{ tamanho(a.tamanho) }} · baixar</span>
+                    </span>
+                  </a>
+                }
+              }
+              @if (item.texto) {
+                <div>{{ item.texto }}</div>
+              }
+              <div class="md-msg-hora">{{ item.hora }}</div>
+            </div>
+          }
+        }
+      }
+    </div>
+
+    @if (meu(c)) {
+      <footer class="md-compositor">
+        @if (sugestoes().length > 0) {
+          <ul class="md-atalhos" role="listbox" aria-label="Atalhos">
+            @for (a of sugestoes(); track a.id; let i = $index) {
+              <li>
+                <button
+                  type="button"
+                  role="option"
+                  [class.ativo]="i === 0"
+                  [attr.aria-selected]="i === 0"
+                  (mousedown)="$event.preventDefault()"
+                  (click)="usarAtalho(a, c)"
+                >
+                  <span class="cmd">/{{ a.comando }}</span>
+                  <span>{{ a.descricao }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+
+        <div class="md-modo" role="group" aria-label="Tipo de envio">
+          <button type="button" [class.ativo]="modo() === 'mensagem'" (click)="modo.set('mensagem')">Mensagem</button>
+          <button type="button" [class.ativo]="modo() === 'nota'" (click)="modo.set('nota')">Nota interna</button>
+        </div>
+
+        @if (anexo(); as a) {
+          <div class="md-anexo-previa">
+            @if (a.tipo === 'imagem') {
+              <img [src]="a.url" [alt]="a.nome" />
+            } @else {
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6"></path>
+              </svg>
+            }
+            <span class="md-anexo-info">
+              <span class="md-anexo-nome">{{ a.nome }}</span>
+              <span class="md-anexo-tam">{{ tamanho(a.tamanho) }}</span>
+            </span>
+            <button type="button" class="md-icone-btn" (click)="removerAnexo()" aria-label="Remover anexo">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M6 6l12 12M18 6 6 18"></path>
+              </svg>
+            </button>
+          </div>
+        }
+        @if (erroAnexo()) {
+          <p class="md-erro" role="alert">{{ erroAnexo() }}</p>
+        }
+
+        <div class="md-entrada" [class.nota]="modo() === 'nota'">
+          @if (modo() === 'mensagem') {
+            <button type="button" class="md-icone-btn" (click)="escolherArquivo()" aria-label="Anexar arquivo" title="Anexar imagem ou documento">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M21 11.5 12.5 20a5.5 5.5 0 0 1-7.8-7.8L13.2 3.7a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6L15 7"></path>
+              </svg>
+            </button>
+            <input
+              #arquivo
+              type="file"
+              class="sr-only"
+              tabindex="-1"
+              accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.zip"
+              (change)="arquivoEscolhido($event)"
+            />
+          }
+          <label class="sr-only" for="md-texto">{{ modo() === 'nota' ? 'Nota interna' : 'Mensagem' }}</label>
+          <textarea
+            #campo
+            id="md-texto"
+            rows="1"
+            [value]="texto()"
+            (input)="digitar($event)"
+            (keydown)="teclado($event, c)"
+            [placeholder]="modo() === 'nota' ? 'Nota visível só para a equipe...' : 'Digite / para atalhos ou escreva sua mensagem'"
+          ></textarea>
+          <button type="button" class="md-btn primario icone" (click)="enviar(c)" [disabled]="!podeEnviar()" aria-label="Enviar">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M4 12h15M13 6l6 6-6 6"></path>
+            </svg>
+          </button>
+        </div>
+      </footer>
+    } @else if (c.status === 'fila') {
+      <footer class="md-compositor aviso">Assuma o chamado para responder.</footer>
+    } @else if (c.status !== 'resolvido') {
+      <footer class="md-compositor aviso">Este chamado está com {{ c.atendenteNome }}.</footer>
+    }
+
+    @if (transferirAberto()) {
+      <md-transferir [chamado]="c" (fechar)="transferirAberto.set(false)" />
+    }
+  } @else {
+    <div class="md-chat-vazio">
+      <md-lua [fase]="'cheia'" [tamanho]="72" />
+      <p>Selecione um chamado para começar.</p>
+    </div>
+  }
+</section>

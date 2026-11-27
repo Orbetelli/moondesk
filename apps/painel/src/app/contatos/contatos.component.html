@@ -1,0 +1,140 @@
+<main class="md-main">
+  <header class="md-topo">
+    <h1 class="md-titulo">Contatos <span>· {{ store.contatos().length }}</span></h1>
+    <button type="button" class="md-btn primario" (click)="novoAberto.set(true)">Novo contato</button>
+  </header>
+
+  <div class="md-area">
+    <section class="md-col md-tabela-col" aria-label="Lista de contatos">
+      <div class="md-filtros">
+        <label class="sr-only" for="md-busca-contatos">Buscar contato</label>
+        <input
+          id="md-busca-contatos"
+          type="search"
+          placeholder="Buscar por nome, telefone, e-mail ou empresa"
+          [value]="busca()"
+          (input)="busca.set(valor($event))"
+        />
+        <label class="sr-only" for="md-filtro-etiqueta">Filtrar por etiqueta</label>
+        <select id="md-filtro-etiqueta" (change)="filtroEtiqueta.set(valor($event))">
+          <option value="">Todas as etiquetas</option>
+          @for (e of config.etiquetas(); track e.id) {
+            <option [value]="e.id">{{ e.nome }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="md-tabela-rolagem">
+        <table class="md-tabela">
+          <thead>
+            <tr>
+              <th>Nome</th>
+              <th>WhatsApp</th>
+              <th>Empresa</th>
+              <th>Etiquetas</th>
+              <th>Último chamado</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of lista(); track c.id) {
+              <tr [class.selecionada]="selecionadoId() === c.id">
+                <td>
+                  <button type="button" class="md-link-linha" (click)="abrir(c)">{{ c.nome }}</button>
+                </td>
+                <td class="md-contador">{{ telefone(c.telefone) }}</td>
+                <td>{{ c.empresa ?? '—' }}</td>
+                <td>
+                  <span class="md-chips">
+                    @for (e of etiquetasDe(c); track e.id) {
+                      <span class="md-chip"><span class="md-chip-ponto" [attr.data-cor]="e.cor"></span>{{ e.nome }}</span>
+                    }
+                  </span>
+                </td>
+                <td class="md-suave">{{ ultimoChamado(c) }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="md-vazio">Nenhum contato encontrado.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    @if (rascunho(); as r) {
+      <aside class="md-col md-detalhe" aria-label="Detalhes do contato">
+        <header class="md-detalhe-topo">
+          <div>
+            <div class="md-chat-nome">{{ r.nome || 'Sem nome' }}</div>
+            <div class="md-chat-sub md-contador">{{ telefone(r.telefone) }}</div>
+          </div>
+          <button type="button" class="md-icone-btn" (click)="fecharDetalhe()" aria-label="Fechar detalhes">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18"></path>
+            </svg>
+          </button>
+        </header>
+
+        <div class="md-detalhe-corpo">
+          <button type="button" class="md-btn primario largo" (click)="conversar(r)">Abrir conversa</button>
+
+          <label class="md-campo">
+            Nome
+            <input [value]="r.nome" (input)="editar('nome', $event)" />
+          </label>
+          <label class="md-campo">
+            E-mail
+            <input type="email" [value]="r.email ?? ''" (input)="editar('email', $event)" />
+          </label>
+          <label class="md-campo">
+            Empresa
+            <input [value]="r.empresa ?? ''" (input)="editar('empresa', $event)" />
+          </label>
+          <label class="md-campo">
+            Observações
+            <textarea rows="3" [value]="r.observacoes ?? ''" (input)="editar('observacoes', $event)"></textarea>
+          </label>
+
+          <div class="md-campo">
+            Etiquetas
+            <span class="md-chips">
+              @for (e of config.etiquetas(); track e.id) {
+                <button
+                  type="button"
+                  class="md-chip alternavel"
+                  [class.ligado]="(r.etiquetas ?? []).includes(e.id)"
+                  [attr.aria-pressed]="(r.etiquetas ?? []).includes(e.id)"
+                  (click)="alternarEtiqueta(e.id)"
+                >
+                  <span class="md-chip-ponto" [attr.data-cor]="e.cor"></span>{{ e.nome }}
+                </button>
+              }
+            </span>
+          </div>
+
+          <button type="button" class="md-btn largo" (click)="salvar()" [disabled]="r.nome.trim().length < 2">Salvar alterações</button>
+
+          <h3 class="md-subtitulo">Histórico de chamados</h3>
+          <ul class="md-historico">
+            @for (ch of historico(); track ch.id) {
+              <li>
+                <button type="button" class="md-historico-item" (click)="abrirChamado(ch)">
+                  <span class="md-contador">#{{ ch.protocolo }}</span>
+                  <span class="md-historico-assunto">{{ ch.assunto }}</span>
+                  <span class="md-suave">{{ status(ch) }} · {{ data(ch.slaInicio) }}</span>
+                </button>
+              </li>
+            } @empty {
+              <li class="md-suave">Nenhum chamado ainda.</li>
+            }
+          </ul>
+        </div>
+      </aside>
+    }
+  </div>
+</main>
+
+@if (novoAberto()) {
+  <md-novo-contato (fechar)="novoAberto.set(false)" />
+}

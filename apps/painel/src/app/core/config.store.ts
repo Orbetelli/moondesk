@@ -1,0 +1,159 @@
+import { Injectable, computed, signal } from '@angular/core';
+import { Atalho, Atendente, Cor, Etiqueta, HorarioDia, Papel, PoliticaSla, Prioridade, Setor } from './models';
+
+export function novoId(): string {
+  return Math.random().toString(36).slice(2, 10);
+}
+
+/**
+ * Configurações da empresa (setores, etiquetas, SLA, horário, equipe e atalhos).
+ * Por enquanto em memória; depois vira chamadas à API.
+ */
+@Injectable({ providedIn: 'root' })
+export class ConfigStore {
+  readonly empresa = signal('Loja Exemplo');
+
+  readonly setores = signal<Setor[]>([
+    { id: 's1', nome: 'Suporte', cor: 'blue' },
+    { id: 's2', nome: 'Vendas', cor: 'green' },
+  ]);
+
+  readonly etiquetas = signal<Etiqueta[]>([
+    { id: 'e1', nome: 'Cliente VIP', cor: 'purple' },
+    { id: 'e2', nome: 'Atacado', cor: 'teal' },
+    { id: 'e3', nome: 'Troca', cor: 'orange' },
+    { id: 'e4', nome: 'Financeiro', cor: 'yellow' },
+    { id: 'e5', nome: 'Reclamação', cor: 'red' },
+  ]);
+
+  readonly politicas = signal<PoliticaSla[]>([
+    { prioridade: 'baixa', primeiraRespostaMin: 60, resolucaoMin: 1440 },
+    { prioridade: 'media', primeiraRespostaMin: 30, resolucaoMin: 480 },
+    { prioridade: 'alta', primeiraRespostaMin: 15, resolucaoMin: 240 },
+    { prioridade: 'urgente', primeiraRespostaMin: 5, resolucaoMin: 60 },
+  ]);
+
+  readonly usaHorarioComercial = signal(true);
+
+  readonly horarios = signal<HorarioDia[]>([
+    { dia: 1, nome: 'Segunda', aberto: true, inicio: '08:00', fim: '18:00' },
+    { dia: 2, nome: 'Terça', aberto: true, inicio: '08:00', fim: '18:00' },
+    { dia: 3, nome: 'Quarta', aberto: true, inicio: '08:00', fim: '18:00' },
+    { dia: 4, nome: 'Quinta', aberto: true, inicio: '08:00', fim: '18:00' },
+    { dia: 5, nome: 'Sexta', aberto: true, inicio: '08:00', fim: '18:00' },
+    { dia: 6, nome: 'Sábado', aberto: true, inicio: '09:00', fim: '13:00' },
+    { dia: 0, nome: 'Domingo', aberto: false, inicio: '09:00', fim: '13:00' },
+  ]);
+
+  readonly equipe = signal<Atendente[]>([
+    { id: 'eu', nome: 'Ricardo', email: 'ricardo@exemplo.com', papel: 'admin', setores: ['Suporte', 'Vendas'], ativo: true, online: true },
+    { id: 'ana', nome: 'Ana', email: 'ana@exemplo.com', papel: 'atendente', setores: ['Suporte'], ativo: true, online: true },
+    { id: 'pedro', nome: 'Pedro', email: 'pedro@exemplo.com', papel: 'supervisor', setores: ['Suporte', 'Vendas'], ativo: true, online: true },
+    { id: 'carla', nome: 'Carla', email: 'carla@exemplo.com', papel: 'atendente', setores: ['Vendas'], ativo: true, online: false },
+  ]);
+
+  readonly atalhos = signal<Atalho[]>([
+    {
+      id: 'a1',
+      comando: 'bomdia',
+      descricao: 'Saudação com o nome do cliente',
+      conteudo: '{saudacao}, {cliente_nome}! Aqui é o {atendente} da {empresa}. Já estou verificando o seu chamado #{protocolo}.',
+      escopo: 'empresa',
+    },
+    {
+      id: 'a2',
+      comando: 'rastreio',
+      descricao: 'Link para acompanhar o chamado',
+      conteudo: 'Você pode acompanhar seu chamado por aqui: {link_rastreio}',
+      escopo: 'empresa',
+    },
+    {
+      id: 'a3',
+      comando: 'pix',
+      descricao: 'Chave Pix e dados de pagamento',
+      conteudo: 'Nossa chave Pix é o CNPJ 00.000.000/0001-00 ({empresa}). Assim que pagar, me envie o comprovante por aqui.',
+      escopo: 'setor',
+      setor: 'Vendas',
+    },
+    {
+      id: 'a4',
+      comando: 'obrigado',
+      descricao: 'Encerramento cordial',
+      conteudo: 'Obrigado pelo contato, {cliente_nome}! Qualquer coisa é só chamar.',
+      escopo: 'pessoal',
+    },
+  ]);
+
+  readonly equipeAtiva = computed(() => this.equipe().filter((a) => a.ativo && !a.convitePendente));
+
+  politicaDe(p: Prioridade): PoliticaSla {
+    return this.politicas().find((x) => x.prioridade === p) ?? { prioridade: p, primeiraRespostaMin: 30, resolucaoMin: 480 };
+  }
+
+  etiqueta(id: string): Etiqueta | undefined {
+    return this.etiquetas().find((e) => e.id === id);
+  }
+
+  // ------------------------------------------------------------ atalhos
+
+  salvarAtalho(a: Atalho): void {
+    this.atalhos.update((l) => (l.some((x) => x.id === a.id) ? l.map((x) => (x.id === a.id ? a : x)) : [...l, a]));
+  }
+
+  removerAtalho(id: string): void {
+    this.atalhos.update((l) => l.filter((x) => x.id !== id));
+  }
+
+  // ---------------------------------------------------------------- SLA
+
+  definirPolitica(p: Prioridade, campo: 'primeiraRespostaMin' | 'resolucaoMin', valor: number): void {
+    if (!Number.isFinite(valor) || valor <= 0) return;
+    this.politicas.update((l) => l.map((x) => (x.prioridade === p ? { ...x, [campo]: Math.round(valor) } : x)));
+  }
+
+  definirHorario(dia: number, mudanca: Partial<HorarioDia>): void {
+    this.horarios.update((l) => l.map((h) => (h.dia === dia ? { ...h, ...mudanca } : h)));
+  }
+
+  // ------------------------------------------------- setores e etiquetas
+
+  adicionarSetor(nome: string, cor: Cor): void {
+    if (!nome.trim() || this.setores().some((s) => s.nome.toLowerCase() === nome.trim().toLowerCase())) return;
+    this.setores.update((l) => [...l, { id: novoId(), nome: nome.trim(), cor }]);
+  }
+
+  renomearSetor(id: string, nome: string): void {
+    const antigo = this.setores().find((s) => s.id === id)?.nome;
+    if (!antigo || !nome.trim()) return;
+    this.setores.update((l) => l.map((s) => (s.id === id ? { ...s, nome: nome.trim() } : s)));
+    this.equipe.update((l) => l.map((a) => ({ ...a, setores: a.setores.map((s) => (s === antigo ? nome.trim() : s)) })));
+  }
+
+  removerSetor(id: string): void {
+    const nome = this.setores().find((s) => s.id === id)?.nome;
+    this.setores.update((l) => l.filter((s) => s.id !== id));
+    this.equipe.update((l) => l.map((a) => ({ ...a, setores: a.setores.filter((s) => s !== nome) })));
+  }
+
+  adicionarEtiqueta(nome: string, cor: Cor): void {
+    if (!nome.trim() || this.etiquetas().some((e) => e.nome.toLowerCase() === nome.trim().toLowerCase())) return;
+    this.etiquetas.update((l) => [...l, { id: novoId(), nome: nome.trim(), cor }]);
+  }
+
+  removerEtiqueta(id: string): void {
+    this.etiquetas.update((l) => l.filter((e) => e.id !== id));
+  }
+
+  // -------------------------------------------------------------- equipe
+
+  convidar(nome: string, email: string, papel: Papel, setores: string[]): void {
+    this.equipe.update((l) => [
+      ...l,
+      { id: novoId(), nome: nome.trim(), email: email.trim(), papel, setores, ativo: true, online: false, convitePendente: true },
+    ]);
+  }
+
+  atualizarAtendente(id: string, mudanca: Partial<Atendente>): void {
+    this.equipe.update((l) => l.map((a) => (a.id === id ? { ...a, ...mudanca } : a)));
+  }
+}

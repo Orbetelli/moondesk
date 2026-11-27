@@ -1,0 +1,28 @@
+<div class="md-entrada-pagina">
+  <form class="md-cartao-login" (submit)="salvar($event)" novalidate>
+    <h1 class="md-login-titulo">Crie sua senha</h1>
+    <p class="md-login-texto">
+      Olá, {{ auth.perfil()?.nome }}! Este é o seu primeiro acesso. Troque a senha inicial por uma só sua.
+    </p>
+
+    <label class="md-campo">
+      Nova senha
+      <input type="password" autocomplete="new-password" [value]="senha()" (input)="senha.set(valor($event))" />
+    </label>
+    <span class="md-requisito" [class.ok]="forteSuficiente()">Pelo menos 8 caracteres</span>
+
+    <label class="md-campo">
+      Confirme a nova senha
+      <input type="password" autocomplete="new-password" [value]="confirmar()" (input)="confirmar.set(valor($event))" />
+    </label>
+
+    @if (erro()) {
+      <p class="md-erro-caixa" role="alert">{{ erro() }}</p>
+    }
+
+    <button type="submit" class="md-btn primario largo" [disabled]="carregando()">
+      {{ carregando() ? 'Salvando...' : 'Salvar e entrar' }}
+    </button>
+    <button type="button" class="md-btn largo" (click)="sair()">Sair</button>
+  </form>
+</div>

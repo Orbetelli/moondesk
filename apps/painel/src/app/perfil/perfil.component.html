@@ -1,0 +1,77 @@
+<main class="md-main md-main-rolavel">
+  <header class="md-topo">
+    <h1 class="md-titulo">Meu perfil</h1>
+  </header>
+
+  <div class="md-perfil-grade">
+    <section class="md-col md-cartao">
+      <div class="md-perfil-topo">
+        <span class="md-avatar grande" aria-hidden="true">{{ inicial() }}</span>
+        <div>
+          <div class="md-chat-nome">{{ auth.perfil()?.nome }}</div>
+          <div class="md-suave">{{ auth.perfil()?.email }}</div>
+          <div class="md-suave">{{ papel() }}</div>
+        </div>
+      </div>
+      <p class="md-dica">Para mudar nome ou e-mail, fale com o administrador da sua empresa.</p>
+    </section>
+
+    <section class="md-col md-cartao">
+      <h2 class="md-subtitulo">Preferências</h2>
+
+      <fieldset class="md-opcoes">
+        <legend>Tema</legend>
+        <div class="md-segmentado">
+          <label class="md-opcao" [class.marcada]="tema.tema() === 'escuro'">
+            <input type="radio" name="tema" [checked]="tema.tema() === 'escuro'" (change)="tema.tema.set('escuro')" />
+            <span><strong>Escuro</strong><span class="md-opcao-sub">Céu noturno</span></span>
+          </label>
+          <label class="md-opcao" [class.marcada]="tema.tema() === 'claro'">
+            <input type="radio" name="tema" [checked]="tema.tema() === 'claro'" (change)="tema.tema.set('claro')" />
+            <span><strong>Claro</strong><span class="md-opcao-sub">Papel e prata</span></span>
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="md-preferencia">
+        <span>
+          <strong>Som de novas mensagens</strong>
+          <span class="md-opcao-sub">Toca quando chega chamado na fila ou o cliente responde</span>
+        </span>
+        <span class="md-preferencia-acoes">
+          <button type="button" class="md-btn pequeno" (click)="som.tocar('mensagem')" [disabled]="!som.ligado()">Testar</button>
+          <button
+            type="button"
+            class="md-interruptor"
+            role="switch"
+            [attr.aria-checked]="som.ligado()"
+            aria-label="Som de novas mensagens"
+            (click)="som.alternar()"
+          >
+            <span></span>
+          </button>
+        </span>
+      </div>
+    </section>
+
+    <section class="md-col md-cartao">
+      <h2 class="md-subtitulo">Trocar senha</h2>
+      <form class="md-form" (submit)="trocarSenha($event)" novalidate>
+        <label class="md-campo">
+          Nova senha
+          <input type="password" autocomplete="new-password" [value]="senha()" (input)="senha.set(valor($event))" />
+        </label>
+        <label class="md-campo">
+          Confirme a nova senha
+          <input type="password" autocomplete="new-password" [value]="confirmar()" (input)="confirmar.set(valor($event))" />
+        </label>
+        @if (erroSenha()) {
+          <p class="md-erro-caixa" role="alert">{{ erroSenha() }}</p>
+        }
+        <button type="submit" class="md-btn primario" [disabled]="salvandoSenha()">
+          {{ salvandoSenha() ? 'Salvando...' : 'Salvar nova senha' }}
+        </button>
+      </form>
+    </section>
+  </div>
+</main>

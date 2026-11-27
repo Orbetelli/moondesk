@@ -1,0 +1,70 @@
+<div class="md-entrada-pagina">
+  <form class="md-cartao-login" (submit)="entrar($event)" novalidate>
+    <div class="md-marca">
+      <svg width="48" height="48" viewBox="0 0 72 72" aria-hidden="true">
+        <defs>
+          <mask id="md-login-mascara">
+            <rect width="72" height="72" fill="#fff"></rect>
+            <circle cx="47" cy="26" r="22" fill="#000"></circle>
+          </mask>
+        </defs>
+        <circle cx="34" cy="36" r="24" mask="url(#md-login-mascara)" [style.fill]="'var(--md-destaque)'"></circle>
+      </svg>
+      <div>
+        <div class="md-marca-nome">moondesk</div>
+        <div class="md-marca-slogan">Seu atendimento, em todas as fases.</div>
+      </div>
+    </div>
+
+    <h1 class="md-login-titulo">Entrar</h1>
+
+    <label class="md-campo">
+      E-mail
+      <input type="email" autocomplete="email" [value]="email()" (input)="email.set(valor($event))" />
+    </label>
+
+    <label class="md-campo">
+      Senha
+      <span class="md-senha">
+        <input
+          [type]="mostrarSenha() ? 'text' : 'password'"
+          autocomplete="current-password"
+          [value]="senha()"
+          (input)="senha.set(valor($event))"
+        />
+        <button
+          type="button"
+          class="md-icone-btn"
+          (click)="mostrarSenha.set(!mostrarSenha())"
+          [attr.aria-label]="mostrarSenha() ? 'Esconder senha' : 'Mostrar senha'"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+        </button>
+      </span>
+    </label>
+
+    @if (erro()) {
+      <p class="md-erro-caixa" role="alert">{{ erro() }}</p>
+    }
+
+    <button type="submit" class="md-btn primario largo" [disabled]="carregando()">
+      {{ carregando() ? 'Entrando...' : 'Entrar' }}
+    </button>
+
+    <p class="md-login-rodape">Esqueceu a senha? Fale com o administrador da sua empresa.</p>
+  </form>
+
+  <button
+    type="button"
+    class="md-icone-btn borda md-login-tema"
+    (click)="tema.alternar()"
+    [attr.aria-label]="tema.tema() === 'escuro' ? 'Mudar para tema claro' : 'Mudar para tema escuro'"
+  >
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+      <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"></path>
+    </svg>
+  </button>
+</div>

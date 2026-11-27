@@ -1,0 +1,226 @@
+import { ChangeDetectionStrategy, Component, ElementRef, ViewChild, computed, inject, signal } from '@angular/core';
+import { ChamadosStore } from '../core/chamados.store';
+import { ConfigStore, novoId } from '../core/config.store';
+import { Atalho, Atendente, CORES, Cor, Papel, Prioridade, ROTULO_PAPEL, ROTULO_PRIORIDADE } from '../core/models';
+
+type AbaConfig = 'atalhos' | 'sla' | 'setores' | 'etiquetas' | 'horario' | 'equipe';
+
+const ROTULO_COR: Record<Cor, string> = {
+  gray: 'Cinza',
+  red: 'Vermelho',
+  orange: 'Laranja',
+  yellow: 'Amarelo',
+  green: 'Verde',
+  teal: 'Turquesa',
+  blue: 'Azul',
+  purple: 'Roxo',
+  magenta: 'Rosa',
+};
+
+@Component({
+  selector: 'md-configuracoes',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'md-pagina' },
+  templateUrl: './configuracoes.component.html',
+})
+export class ConfiguracoesComponent {
+  readonly config = inject(ConfigStore);
+  private readonly store = inject(ChamadosStore);
+
+  @ViewChild('conteudoAtalho') conteudoAtalho?: ElementRef<HTMLTextAreaElement>;
+
+  readonly abas: { id: AbaConfig; rotulo: string }[] = [
+    { id: 'atalhos', rotulo: 'Atalhos' },
+    { id: 'sla', rotulo: 'SLA' },
+    { id: 'setores', rotulo: 'Setores' },
+    { id: 'etiquetas', rotulo: 'Etiquetas' },
+    { id: 'horario', rotulo: 'Horário' },
+    { id: 'equipe', rotulo: 'Equipe' },
+  ];
+  readonly aba = signal<AbaConfig>('atalhos');
+
+  readonly cores = CORES.map((c) => ({ valor: c, rotulo: ROTULO_COR[c] }));
+  readonly papeis: { valor: Papel; rotulo: string }[] = (['atendente', 'supervisor', 'admin'] as Papel[]).map((valor) => ({
+    valor,
+    rotulo: ROTULO_PAPEL[valor],
+  }));
+  readonly rotuloPapel = ROTULO_PAPEL;
+  readonly rotuloPrioridade = ROTULO_PRIORIDADE;
+  readonly variaveis = ['saudacao', 'cliente_nome', 'atendente', 'empresa', 'protocolo', 'link_rastreio'].map((nome) => ({
+    nome,
+    rotulo: `{${nome}}`,
+  }));
+
+  // ------------------------------------------------------------ atalhos
+
+  readonly atalho = signal<Atalho | null>(null);
+  readonly erroAtalho = signal<string | null>(null);
+
+  readonly previa = computed(() => {
+    const a = this.atalho();
+    const exemplo = this.store.selecionado() ?? this.store.chamados()[0];
+    return a && exemplo ? this.store.renderizarAtalho(a, exemplo) : '';
+  });
+
+  novoAtalho(): void {
+    this.erroAtalho.set(null);
+    this.atalho.set({ id: novoId(), comando: '', descricao: '', conteudo: '', escopo: 'empresa' });
+  }
+
+  editarAtalho(a: Atalho): void {
+    this.erroAtalho.set(null);
+    this.atalho.set({ ...a });
+  }
+
+  campoAtalho(campo: 'comando' | 'descricao' | 'conteudo', e: Event): void {
+    let valor = (e.target as HTMLInputElement).value;
+    if (campo === 'comando') valor = valor.toLowerCase().replace(/^\//, '').replace(/[^a-z0-9_-]/g, '');
+    this.atalho.update((a) => (a ? { ...a, [campo]: valor } : a));
+  }
+
+  escopoAtalho(e: Event): void {
+    const escopo = (e.target as HTMLSelectElement).value as Atalho['escopo'];
+    this.atalho.update((a) => (a ? { ...a, escopo, setor: escopo === 'setor' ? (a.setor ?? this.config.setores()[0]?.nome) : undefined } : a));
+  }
+
+  setorAtalho(e: Event): void {
+    const setor = (e.target as HTMLSelectElement).value;
+    this.atalho.update((a) => (a ? { ...a, setor } : a));
+  }
+
+  inserirVariavel(v: string): void {
+    const campo = this.conteudoAtalho?.nativeElement;
+    const a = this.atalho();
+    if (!a) return;
+    const trecho = `{${v}}`;
+    const inicio = campo?.selectionStart ?? a.conteudo.length;
+    const fim = campo?.selectionEnd ?? a.conteudo.length;
+    this.atalho.set({ ...a, conteudo: a.conteudo.slice(0, inicio) + trecho + a.conteudo.slice(fim) });
+    setTimeout(() => {
+      campo?.focus();
+      campo?.setSelectionRange(inicio + trecho.length, inicio + trecho.length);
+    });
+  }
+
+  salvarAtalho(): void {
+    const a = this.atalho();
+    if (!a) return;
+    if (!a.comando) return this.erroAtalho.set('Informe o comando, por exemplo: bomdia');
+    if (!a.conteudo.trim()) return this.erroAtalho.set('Escreva o texto do atalho.');
+    const repetido = this.config.atalhos().some((x) => x.id !== a.id && x.comando === a.comando && x.escopo === a.escopo);
+    if (repetido) return this.erroAtalho.set(`Já existe um atalho /${a.comando} nesse escopo.`);
+
+    this.config.salvarAtalho({ ...a, descricao: a.descricao.trim(), conteudo: a.conteudo.trim() });
+    this.atalho.set(null);
+    this.store.avisar(`Atalho /${a.comando} salvo.`);
+  }
+
+  removerAtalho(a: Atalho): void {
+    this.config.removerAtalho(a.id);
+    if (this.atalho()?.id === a.id) this.atalho.set(null);
+    this.store.avisar(`Atalho /${a.comando} removido.`);
+  }
+
+  escopoTexto(a: Atalho): string {
+    return a.escopo === 'empresa' ? 'Toda a empresa' : a.escopo === 'setor' ? `Setor ${a.setor}` : 'Só meu';
+  }
+
+  // ---------------------------------------------------------------- SLA
+
+  horas(min: number): number {
+    return Math.round((min / 60) * 10) / 10;
+  }
+
+  mudarSla(p: Prioridade, campo: 'primeiraRespostaMin' | 'resolucaoMin', e: Event): void {
+    const valor = Number((e.target as HTMLInputElement).value.replace(',', '.'));
+    this.config.definirPolitica(p, campo, campo === 'resolucaoMin' ? valor * 60 : valor);
+  }
+
+  // ------------------------------------------------- setores e etiquetas
+
+  readonly novoNome = signal('');
+  readonly novaCor = signal<Cor>('blue');
+
+  adicionarSetor(): void {
+    this.config.adicionarSetor(this.novoNome(), this.novaCor());
+    this.novoNome.set('');
+  }
+
+  adicionarEtiqueta(): void {
+    this.config.adicionarEtiqueta(this.novoNome(), this.novaCor());
+    this.novoNome.set('');
+  }
+
+  atendentesDoSetor(nome: string): number {
+    return this.config.equipe().filter((a) => a.ativo && a.setores.includes(nome)).length;
+  }
+
+  // ------------------------------------------------------------ horário
+
+  mudarHorario(dia: number, campo: 'inicio' | 'fim', e: Event): void {
+    this.config.definirHorario(dia, { [campo]: (e.target as HTMLInputElement).value });
+  }
+
+  // -------------------------------------------------------------- equipe
+
+  readonly convite = signal<{ nome: string; email: string; papel: Papel; setores: string[] } | null>(null);
+  readonly erroConvite = signal<string | null>(null);
+
+  abrirConvite(): void {
+    this.erroConvite.set(null);
+    this.convite.set({ nome: '', email: '', papel: 'atendente', setores: [] });
+  }
+
+  campoConvite(campo: 'nome' | 'email' | 'papel', e: Event): void {
+    const valor = (e.target as HTMLInputElement).value;
+    this.convite.update((c) => (c ? { ...c, [campo]: valor } : c));
+  }
+
+  alternarSetorConvite(setor: string): void {
+    this.convite.update((c) =>
+      c ? { ...c, setores: c.setores.includes(setor) ? c.setores.filter((s) => s !== setor) : [...c.setores, setor] } : c,
+    );
+  }
+
+  enviarConvite(): void {
+    const c = this.convite();
+    if (!c) return;
+    if (c.nome.trim().length < 2) return this.erroConvite.set('Informe o nome.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email.trim())) return this.erroConvite.set('Informe um e-mail válido.');
+    if (this.config.equipe().some((a) => a.email.toLowerCase() === c.email.trim().toLowerCase())) {
+      return this.erroConvite.set('Esse e-mail já está na equipe.');
+    }
+    if (!c.setores.length) return this.erroConvite.set('Escolha pelo menos um setor.');
+
+    this.config.convidar(c.nome, c.email, c.papel, c.setores);
+    this.convite.set(null);
+    this.store.avisar(`Convite enviado para ${c.email.trim()}. No primeiro acesso, a pessoa cria a própria senha.`);
+  }
+
+  mudarPapel(a: Atendente, e: Event): void {
+    this.config.atualizarAtendente(a.id, { papel: (e.target as HTMLSelectElement).value as Papel });
+  }
+
+  alternarSetorAtendente(a: Atendente, setor: string): void {
+    const setores = a.setores.includes(setor) ? a.setores.filter((s) => s !== setor) : [...a.setores, setor];
+    this.config.atualizarAtendente(a.id, { setores });
+  }
+
+  alternarAtivo(a: Atendente): void {
+    this.config.atualizarAtendente(a.id, { ativo: !a.ativo });
+    this.store.avisar(a.ativo ? `${a.nome} foi desativado e não entra mais no painel.` : `${a.nome} foi reativado.`);
+  }
+
+  souEu(a: Atendente): boolean {
+    return a.id === this.store.eu.id;
+  }
+
+  valor(e: Event): string {
+    return (e.target as HTMLInputElement).value;
+  }
+
+  marcado(e: Event): boolean {
+    return (e.target as HTMLInputElement).checked;
+  }
+}

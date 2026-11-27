@@ -1,0 +1,93 @@
+/* =====================================================================
+   MoonDesk — tokens de tema
+   Use class="tema-escuro" (padrão) ou class="tema-claro" no <html>.
+   ===================================================================== */
+
+/* Tipografia: Sora para títulos e contadores, Inter para o resto */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Sora:wght@400;600;700&display=swap');
+
+:root,
+.tema-escuro {
+  --md-fundo: #0E1224;        /* Noite */
+  --md-superficie: #161B33;   /* Céu */
+  --md-elevado: #1E2442;      /* Nuvem */
+  --md-borda: #2A3156;        /* Órbita */
+  --md-linha: #20264A;
+  --md-texto: #ECEAE3;        /* Prata */
+  --md-texto-suave: #9AA0BF;  /* Névoa */
+  --md-texto-medio: #C3C7DE;
+
+  --md-destaque: #F2D49B;     /* Luar */
+  --md-destaque-texto: #F2D49B;
+  --md-sobre-destaque: #14182B;
+
+  --md-luna-fundo: #221F45;   /* recursos de IA */
+  --md-luna-borda: #3A3478;
+  --md-luna-texto: #C9C1FF;
+
+  --md-msg-minha-fundo: #3A3322;
+  --md-msg-minha-texto: #FFF3DC;
+  --md-nota-borda: #4A5285;
+
+  --md-erro-fundo: #2A1626;
+  --md-erro-texto: #FF8A9E;
+  --md-alarme: #FF3B5C;
+
+  /* SLA em fases da lua */
+  --md-lua-cheia: #5BD69A;      /* 0 a 50% do prazo */
+  --md-minguante: #F5C451;      /* 50 a 75% */
+  --md-meia-lua: #F2994A;       /* 75 a 90% */
+  --md-crescente-final: #EF5A5A;/* 90 a 100% */
+  --md-lua-nova: #FF3B5C;       /* estourado */
+  --md-sombra-lua: #2A3156;
+}
+
+.tema-claro {
+  --md-fundo: #F5F4EF;
+  --md-superficie: #FFFFFF;
+  --md-elevado: #EFEEF6;
+  --md-borda: #DCDDEA;
+  --md-linha: #ECECF3;
+  --md-texto: #1A1E33;
+  --md-texto-suave: #5D6382;
+  --md-texto-medio: #454B68;
+
+  --md-destaque: #F2D49B;
+  --md-destaque-texto: #8F6414;
+  --md-sobre-destaque: #14182B;
+
+  --md-luna-fundo: #F1EEFF;
+  --md-luna-borda: #D3CCFA;
+  --md-luna-texto: #5A48C8;
+
+  --md-msg-minha-fundo: #FBF1DC;
+  --md-msg-minha-texto: #3D2E0E;
+  --md-nota-borda: #B9BDD3;
+
+  --md-erro-fundo: #FDECEF;
+  --md-erro-texto: #C42847;
+  --md-alarme: #C42847;
+
+  /* No claro as cores do SLA escurecem para manter a leitura */
+  --md-lua-cheia: #1E8A5A;
+  --md-minguante: #A87400;
+  --md-meia-lua: #C25E12;
+  --md-crescente-final: #C93636;
+  --md-lua-nova: #C42847;
+  --md-sombra-lua: #DCDDEA;
+}
+
+body {
+  margin: 0;
+  background: var(--md-fundo);
+  color: var(--md-texto);
+  font-family: Inter, system-ui, sans-serif;
+}
+
+h1, h2, h3, .md-titulo, .md-contador {
+  font-family: Sora, sans-serif;
+}
+
+.md-contador {
+  font-variant-numeric: tabular-nums;
+}
