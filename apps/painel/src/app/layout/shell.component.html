@@ -26,6 +26,15 @@
       }
     </a>
 
+    @if (gestor()) {
+      <a class="md-nav-btn" routerLink="/supervisor" routerLinkActive="ativo" aria-label="Modo supervisor" title="Modo supervisor">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <rect x="2" y="4" width="20" height="13" rx="2"></rect>
+          <path d="M8 21h8M12 17v4"></path>
+        </svg>
+      </a>
+    }
+
     <a class="md-nav-btn" routerLink="/contatos" routerLinkActive="ativo" aria-label="Contatos" title="Contatos">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
         <circle cx="9" cy="8" r="4"></circle>
@@ -42,8 +51,7 @@
     @if (gestor()) {
       <a class="md-nav-btn" routerLink="/configuracoes" routerLinkActive="ativo" aria-label="Configurações" title="Configurações">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-          <circle cx="12" cy="12" r="3"></circle>
-          <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"></path>
+          <path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"></path>
         </svg>
       </a>
     }

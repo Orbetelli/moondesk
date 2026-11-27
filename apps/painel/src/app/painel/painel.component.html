@@ -8,6 +8,9 @@
       @if (store.indicadores().estourados > 0) {
         <span class="md-pill erro"><strong class="md-contador">{{ store.indicadores().estourados }}</strong> SLA estourado</span>
       }
+      @if (!aberto()) {
+        <span class="md-pill fora" title="Novos clientes recebem a mensagem de fora do horário">Fora do horário</span>
+      }
       <span class="md-online"><span class="ponto"></span>{{ auth.perfil()?.nome }} · online</span>
 
       <button
@@ -51,7 +54,21 @@
   </header>
 
   <div class="md-area">
-    <md-lista-chamados (novoContato)="contatoAberto.set(true)" />
+    <md-lista-chamados [style.flex-basis.px]="larguraLista()" (novoContato)="contatoAberto.set(true)" />
+    <div
+      class="md-divisor"
+      role="separator"
+      tabindex="0"
+      aria-orientation="vertical"
+      aria-label="Ajustar a largura da lista de chamados"
+      [attr.aria-valuenow]="larguraLista()"
+      [attr.aria-valuemin]="minimo"
+      [attr.aria-valuemax]="maximo"
+      title="Arraste para ajustar a largura"
+      (pointerdown)="arrastar($event)"
+      (keydown)="teclado($event)"
+      (dblclick)="definirLargura(padrao)"
+    ></div>
     <md-chat />
   </div>
 </main>

@@ -983,3 +983,19 @@ a.md-nav-btn {
     flex-direction: row;
   }
 }
+
+// --------------------------------------------- controles nativos no tema
+
+// Faz o navegador desenhar listas, calendários e barras de rolagem no tema certo
+html.tema-escuro {
+  color-scheme: dark;
+}
+
+html.tema-claro {
+  color-scheme: light;
+}
+
+select option {
+  background-color: var(--md-superficie);
+  color: var(--md-texto);
+}

@@ -84,8 +84,8 @@ export class ChamadosStore {
     this.selecionadoId.set(this.meus()[0]?.id ?? null);
 
     // Simulação: novos clientes entrando na fila
-    setTimeout(() => this.simularNovoNaFila('Gustavo Henrique', 'Meu cupom de frete grátis sumiu'), 40_000);
-    setTimeout(() => this.simularNovoNaFila('Larissa Prado', 'Vocês entregam em Santo André?'), 110_000);
+    setTimeout(() => this.simularCliente('Gustavo Henrique', 'Meu cupom de frete grátis sumiu'), 40_000);
+    setTimeout(() => this.simularCliente('Larissa Prado', 'Vocês entregam em Santo André?'), 110_000);
   }
 
   // ----------------------------------------------------------- chamados
@@ -302,9 +302,35 @@ export class ChamadosStore {
     });
   }
 
-  private simularNovoNaFila(nome: string, texto: string): void {
-    const contato: Contato = { id: novoId(), nome, telefone: '+5511900000000', etiquetas: [], criadoEm: new Date() };
+  /** Simula um cliente mandando a primeira mensagem (até ligarmos o WhatsApp). */
+  simularCliente(nome?: string, texto?: string): void {
+    const exemplos = [
+      ['Gabriel Nunes', 'Vocês abrem amanhã? Preciso retirar um pedido.'],
+      ['Aline Ferraz', 'Quero saber o prazo de entrega para o CEP 09750-000.'],
+      ['Thiago Moura', 'A nota fiscal do meu pedido não chegou no e-mail.'],
+      ['Camila Duarte', 'Tem esse produto na cor preta?'],
+    ];
+    const [nomeEx, textoEx] = exemplos[Math.floor(Math.random() * exemplos.length)];
+    nome ??= nomeEx;
+    texto ??= textoEx;
+
+    const agora = new Date();
+    const contato: Contato = { id: novoId(), nome, telefone: '+5511900000000', etiquetas: [], criadoEm: agora };
     const politica = this.config.politicaDe('media');
+    const mensagens: Mensagem[] = [{ id: novoId(), autor: 'contato', texto, criadaEm: agora }];
+
+    // Fora do horário: resposta automática
+    const fechado = this.config.foraHorarioAtivo() && !this.config.estaAberto(agora);
+    if (fechado) {
+      mensagens.push({
+        id: novoId(),
+        autor: 'atendente',
+        autorNome: 'Automático',
+        texto: this.config.renderizarForaHorario(agora),
+        criadaEm: new Date(agora.getTime() + 1000),
+      });
+    }
+
     const chamado: Chamado = {
       id: novoId(),
       protocolo: this.proximoProtocolo(),
@@ -316,17 +342,21 @@ export class ChamadosStore {
       status: 'fila',
       atendenteId: null,
       atendenteNome: null,
-      slaInicio: new Date(),
+      slaInicio: agora,
       prazoResolucao: minutosDepois(politica.resolucaoMin),
       pausadoEm: null,
-      mensagens: [{ id: novoId(), autor: 'contato', texto, criadaEm: new Date() }],
+      mensagens,
       notas: [],
       naoLidas: 1,
     };
     this.contatos.update((l) => [contato, ...l]);
     this.chamados.update((l) => [...l, chamado]);
     this.som.tocar('mensagem');
-    this.avisar(`Novo chamado na fila: ${nome}`);
+    this.avisar(
+      fechado
+        ? `Novo chamado na fila: ${nome}. Fora do horário: a mensagem automática foi enviada.`
+        : `Novo chamado na fila: ${nome}`,
+    );
   }
 
   private proximoProtocolo(): number {

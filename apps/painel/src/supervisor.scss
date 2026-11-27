@@ -1,0 +1,404 @@
+// =====================================================================
+// MoonDesk — modo supervisor, gráficos e fora do horário
+// =====================================================================
+
+// Cores dos gráficos (validadas para daltonismo nos dois temas)
+html.tema-escuro {
+  --md-graf-1: #5b8def;
+  --md-graf-2: #3fb37f;
+  --md-graf-3: #9b7cf2;
+}
+
+html.tema-claro {
+  --md-graf-1: #3d6fd6;
+  --md-graf-2: #1e8a5a;
+  --md-graf-3: #7b5ce0;
+}
+
+.md-pill.fora {
+  color: var(--md-luna-texto);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.md-pill .md-status {
+  display: inline-block;
+}
+
+.md-texto-ok {
+  color: var(--md-lua-cheia);
+}
+
+.md-texto-fora {
+  color: var(--md-luna-texto);
+}
+
+// ------------------------------------------------------------- supervisor
+
+.md-sup {
+  overflow-y: auto;
+}
+
+.md-sup-relogio {
+  font-size: 16px;
+  font-weight: 600;
+  margin-right: 4px;
+}
+
+.md-sup-numeros {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  border-top: 1px solid var(--md-linha);
+  border-bottom: 1px solid var(--md-linha);
+}
+
+.md-sup-numero {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 16px;
+
+  & + & {
+    border-left: 1px solid var(--md-linha);
+  }
+}
+
+.md-sup-valor {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
+
+  &.luna {
+    color: var(--md-luna-texto);
+  }
+
+  &.perto {
+    color: var(--md-crescente-final);
+  }
+
+  &.estourado {
+    color: var(--md-erro-texto);
+  }
+
+  &.ok {
+    color: var(--md-lua-cheia);
+  }
+}
+
+.md-sup-rotulo {
+  font-size: 12px;
+  color: var(--md-texto-suave);
+}
+
+.md-sup-corpo {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.md-sup-cabecalho {
+  margin: 0;
+  padding: 12px 16px;
+  font: 600 14px Sora, sans-serif;
+  border-bottom: 1px solid var(--md-linha);
+  display: flex;
+  justify-content: space-between;
+
+  .md-contador {
+    color: var(--md-texto-suave);
+    font-weight: 500;
+  }
+}
+
+.md-sup-lista {
+  max-height: 100%;
+}
+
+.md-sup-linhas {
+  overflow-y: auto;
+}
+
+.md-sup-linha {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 22px minmax(110px, 0.9fr) minmax(0, 1.4fr) minmax(0, 1fr) 64px;
+  gap: 12px;
+  align-items: center;
+  padding: 9px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--md-linha);
+  background: transparent;
+  text-align: left;
+  font-size: 13px;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--md-elevado);
+  }
+
+  &[data-fase='nova'] {
+    background: var(--md-erro-fundo);
+  }
+
+  &[data-fase='crescente'] md-lua,
+  &[data-fase='nova'] md-lua {
+    animation: md-pulso 1.4s ease-in-out infinite;
+  }
+
+  &[data-fase='pausado'] {
+    color: var(--md-texto-suave);
+  }
+}
+
+.md-sup-nome {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.md-sup-assunto,
+.md-sup-quem {
+  color: var(--md-texto-suave);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.md-sup-tempo {
+  text-align: right;
+  font-weight: 600;
+}
+
+@keyframes md-pulso {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .md-sup-linha md-lua {
+    animation: none !important;
+  }
+}
+
+.md-sup-vazio {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 40px;
+  color: var(--md-texto-suave);
+}
+
+.md-sup-lateral {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.md-sup-grafico {
+  padding: 12px 16px 16px;
+  gap: 12px;
+}
+
+.md-sup-grafico-topo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  .md-seletor {
+    padding-left: 0;
+  }
+
+  .md-seletor select {
+    padding: 0 8px;
+  }
+}
+
+.md-sup-pessoas {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 16px;
+    font-size: 13px;
+
+    &.off {
+      opacity: 0.5;
+    }
+  }
+}
+
+.md-sup-pessoa-nome {
+  flex: 1;
+  font-weight: 500;
+}
+
+.md-sup-carga {
+  font-weight: 600;
+
+  .luna {
+    color: var(--md-luna-texto);
+    font-weight: 500;
+    margin-left: 4px;
+  }
+}
+
+// ---------------------------------------------------------------- gráficos
+
+.md-graf-vazio {
+  margin: 8px 0;
+  font-size: 13px;
+  color: var(--md-texto-suave);
+}
+
+.md-graf-circular {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+
+  svg {
+    flex: none;
+    width: 128px;
+    height: 128px;
+  }
+}
+
+.md-graf-fatia {
+  stroke: var(--md-superficie);
+  stroke-width: 2px;
+  transition: opacity 0.15s;
+}
+
+circle.md-graf-fatia[fill='none'] {
+  stroke-width: 20px;
+}
+
+svg:hover .md-graf-fatia {
+  opacity: 0.55;
+}
+
+svg .md-graf-fatia:hover {
+  opacity: 1;
+}
+
+.md-graf-total {
+  font: 600 22px Sora, sans-serif;
+  fill: var(--md-texto);
+}
+
+.md-graf-sub {
+  font: 10px Inter, sans-serif;
+  fill: var(--md-texto-suave);
+}
+
+.md-graf-legenda {
+  flex: 1;
+  min-width: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+
+  li {
+    display: grid;
+    grid-template-columns: 10px minmax(0, 1fr) auto 36px;
+    gap: 8px;
+    align-items: center;
+  }
+}
+
+.md-graf-ponto {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.md-graf-rotulo {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.md-graf-pct {
+  text-align: right;
+  color: var(--md-texto-suave);
+  font-size: 12px;
+}
+
+.md-graf-barras {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(70px, 110px) minmax(0, 1fr) 28px;
+    gap: 10px;
+    align-items: center;
+  }
+}
+
+.md-graf-trilho {
+  height: 10px;
+  border-radius: 0 4px 4px 0;
+  background: var(--md-elevado);
+  overflow: hidden;
+}
+
+.md-graf-barra {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+}
+
+.md-graf-valor {
+  text-align: right;
+  font-weight: 600;
+}
+
+// --------------------------------------------------------------- celular
+
+@media (max-width: 1100px) {
+  .md-sup-numeros {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .md-sup-numero:nth-child(4) {
+    border-left: 0;
+  }
+
+  .md-sup-corpo {
+    grid-template-columns: 1fr;
+  }
+
+  .md-sup-linha {
+    grid-template-columns: 22px minmax(0, 1fr) 64px;
+
+    .md-sup-assunto,
+    .md-sup-quem {
+      display: none;
+    }
+  }
+}

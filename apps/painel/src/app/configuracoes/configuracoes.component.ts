@@ -29,6 +29,7 @@ export class ConfiguracoesComponent {
   private readonly store = inject(ChamadosStore);
 
   @ViewChild('conteudoAtalho') conteudoAtalho?: ElementRef<HTMLTextAreaElement>;
+  @ViewChild('mensagemFora') mensagemFora?: ElementRef<HTMLTextAreaElement>;
 
   readonly abas: { id: AbaConfig; rotulo: string }[] = [
     { id: 'atalhos', rotulo: 'Atalhos' },
@@ -157,6 +158,31 @@ export class ConfiguracoesComponent {
   }
 
   // ------------------------------------------------------------ horário
+
+  readonly variaveisFora = ['proxima_abertura', 'empresa'].map((nome) => ({ nome, rotulo: `{${nome}}` }));
+  readonly abertoAgora = computed(() => this.config.estaAberto(new Date(this.store.agora())));
+  readonly proximaAbertura = computed(() => this.config.textoProximaAbertura(new Date(this.store.agora())));
+  readonly previaForaHorario = computed(() => {
+    void this.config.horarios();
+    return this.config.renderizarForaHorario(new Date(this.store.agora()));
+  });
+
+  inserirVariavelFora(v: string): void {
+    const campo = this.mensagemFora?.nativeElement;
+    const atual = this.config.mensagemForaHorario();
+    const trecho = `{${v}}`;
+    const inicio = campo?.selectionStart ?? atual.length;
+    const fim = campo?.selectionEnd ?? atual.length;
+    this.config.mensagemForaHorario.set(atual.slice(0, inicio) + trecho + atual.slice(fim));
+    setTimeout(() => {
+      campo?.focus();
+      campo?.setSelectionRange(inicio + trecho.length, inicio + trecho.length);
+    });
+  }
+
+  simularCliente(): void {
+    this.store.simularCliente();
+  }
 
   mudarHorario(dia: number, campo: 'inicio' | 'fim', e: Event): void {
     this.config.definirHorario(dia, { [campo]: (e.target as HTMLInputElement).value });

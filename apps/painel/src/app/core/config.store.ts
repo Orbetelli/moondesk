@@ -1,6 +1,11 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { Atalho, Atendente, Cor, Etiqueta, HorarioDia, Papel, PoliticaSla, Prioridade, Setor } from './models';
 
+function paraMinutos(hhmm: string): number {
+  const [h, m] = hhmm.split(':').map(Number);
+  return h * 60 + m;
+}
+
 export function novoId(): string {
   return Math.random().toString(36).slice(2, 10);
 }
@@ -85,6 +90,60 @@ export class ConfigStore {
   ]);
 
   readonly equipeAtiva = computed(() => this.equipe().filter((a) => a.ativo && !a.convitePendente));
+
+  // ------------------------------------------------- fora do horário
+
+  readonly foraHorarioAtivo = signal(true);
+  readonly mensagemForaHorario = signal(
+    'Olá! No momento estamos fora do horário de atendimento. Voltamos {proxima_abertura}. ' +
+      'Sua mensagem já está na fila e vamos responder assim que abrirmos. Equipe {empresa}',
+  );
+
+  /** A empresa está aberta neste momento? */
+  estaAberto(quando: Date = new Date()): boolean {
+    const h = this.horarios().find((x) => x.dia === quando.getDay());
+    if (!h?.aberto) return false;
+    const agora = quando.getHours() * 60 + quando.getMinutes();
+    return agora >= paraMinutos(h.inicio) && agora < paraMinutos(h.fim);
+  }
+
+  /** Próximo momento em que a empresa abre (null se nenhum dia está aberto). */
+  proximaAbertura(depoisDe: Date = new Date()): Date | null {
+    for (let i = 0; i <= 7; i++) {
+      const dia = new Date(depoisDe);
+      dia.setDate(depoisDe.getDate() + i);
+      const h = this.horarios().find((x) => x.dia === dia.getDay());
+      if (!h?.aberto) continue;
+      const [hh, mm] = h.inicio.split(':').map(Number);
+      dia.setHours(hh, mm, 0, 0);
+      if (dia > depoisDe) return dia;
+    }
+    return null;
+  }
+
+  /** "hoje às 08:00", "amanhã às 08:00" ou "na segunda às 08:00". */
+  textoProximaAbertura(depoisDe: Date = new Date()): string {
+    const d = this.proximaAbertura(depoisDe);
+    if (!d) return 'em breve';
+    const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    const hoje = new Date(depoisDe);
+    hoje.setHours(0, 0, 0, 0);
+    const alvo = new Date(d);
+    alvo.setHours(0, 0, 0, 0);
+    const dias = Math.round((alvo.getTime() - hoje.getTime()) / 86_400_000);
+    if (dias === 0) return `hoje às ${hora}`;
+    if (dias === 1) return `amanhã às ${hora}`;
+    const nome = this.horarios().find((x) => x.dia === d.getDay())?.nome.toLowerCase() ?? '';
+    return `${nome === 'sábado' || nome === 'domingo' ? 'no' : 'na'} ${nome} às ${hora}`;
+  }
+
+  renderizarForaHorario(quando: Date = new Date()): string {
+    const valores: Record<string, string> = {
+      proxima_abertura: this.textoProximaAbertura(quando),
+      empresa: this.empresa(),
+    };
+    return this.mensagemForaHorario().replace(/\{(\w+)\}/g, (trecho, chave: string) => valores[chave] ?? trecho);
+  }
 
   politicaDe(p: Prioridade): PoliticaSla {
     return this.politicas().find((x) => x.prioridade === p) ?? { prioridade: p, primeiraRespostaMin: 30, resolucaoMin: 480 };

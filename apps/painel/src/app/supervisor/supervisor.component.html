@@ -1,0 +1,134 @@
+<main class="md-main md-sup">
+  <header class="md-topo">
+    <h1 class="md-titulo">Supervisor</h1>
+
+    <div class="md-topo-acoes">
+      <span class="md-sup-relogio md-contador" aria-label="Hora atual">{{ relogio() }}</span>
+      @if (aberto()) {
+        <span class="md-pill"><span class="md-status on"></span> Aberto</span>
+      } @else {
+        <span class="md-pill fora"><span class="md-status"></span> Fechado · abre {{ proximaAbertura() }}</span>
+      }
+
+      <label class="md-seletor">
+        <span class="sr-only">Filtrar por setor</span>
+        <select (change)="escolherSetor($event)">
+          <option value="">Todos os setores</option>
+          @for (s of config.setores(); track s.id) {
+            <option [value]="s.nome">{{ s.nome }}</option>
+          }
+        </select>
+      </label>
+
+      <button type="button" class="md-btn" (click)="alternarTelaCheia()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          @if (telaCheia()) {
+            <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"></path>
+          } @else {
+            <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path>
+          }
+        </svg>
+        {{ telaCheia() ? 'Sair da tela cheia' : 'Tela cheia' }}
+      </button>
+    </div>
+  </header>
+
+  <section class="md-sup-numeros" aria-label="Resumo">
+    <div class="md-sup-numero">
+      <span class="md-sup-valor md-contador">{{ numeros().fila }}</span>
+      <span class="md-sup-rotulo">Na fila</span>
+    </div>
+    <div class="md-sup-numero">
+      <span class="md-sup-valor md-contador">{{ numeros().atendimento }}</span>
+      <span class="md-sup-rotulo">Em atendimento</span>
+    </div>
+    <div class="md-sup-numero">
+      <span class="md-sup-valor md-contador luna">{{ numeros().aguardando }}</span>
+      <span class="md-sup-rotulo">Aguardando cliente</span>
+    </div>
+    <div class="md-sup-numero">
+      <span class="md-sup-valor md-contador perto">{{ numeros().perto }}</span>
+      <span class="md-sup-rotulo">Perto de estourar</span>
+    </div>
+    <div class="md-sup-numero">
+      <span class="md-sup-valor md-contador estourado">{{ numeros().estourados }}</span>
+      <span class="md-sup-rotulo">SLA estourado</span>
+    </div>
+    <div class="md-sup-numero">
+      <span class="md-sup-valor md-contador ok">{{ numeros().slaPct }}%</span>
+      <span class="md-sup-rotulo">Dentro do SLA</span>
+    </div>
+  </section>
+
+  <div class="md-sup-corpo">
+    <section class="md-col md-sup-lista" aria-label="Chamados abertos">
+      <h2 class="md-sup-cabecalho">Chamados abertos <span class="md-contador">{{ abertos().length }}</span></h2>
+      <div class="md-sup-linhas">
+        @for (x of abertos(); track x.c.id) {
+          <button
+            type="button"
+            class="md-sup-linha"
+            [attr.data-fase]="x.sla.fase"
+            (click)="abrir(x.c)"
+            [title]="'Abrir chamado #' + x.c.protocolo"
+          >
+            <md-lua [fase]="x.sla.fase" [tamanho]="22" />
+            <span class="md-sup-nome">{{ x.c.contato.nome }}</span>
+            <span class="md-sup-assunto">{{ x.c.assunto }}</span>
+            <span class="md-sup-quem">{{ x.c.setor }} · {{ quem(x.c) }}</span>
+            <span class="md-sup-tempo md-contador" [style.color]="cor(x.c)">{{ x.sla.rotulo }}</span>
+          </button>
+        } @empty {
+          <div class="md-sup-vazio">
+            <md-lua [fase]="'cheia'" [tamanho]="48" />
+            <p>Nenhum chamado aberto. Céu limpo!</p>
+          </div>
+        }
+      </div>
+    </section>
+
+    <div class="md-sup-lateral">
+      @for (g of graficos(); track $index; let i = $index) {
+        <section class="md-col md-sup-grafico" [attr.aria-label]="'Gráfico ' + (i + 1)">
+          <div class="md-sup-grafico-topo">
+            <label class="md-seletor">
+              <span class="sr-only">Dados do gráfico</span>
+              <select (change)="mudarDados(i, $event)">
+                @for (o of opcoesDados; track o.id) {
+                  <option [value]="o.id" [selected]="o.id === g.dados">{{ o.rotulo }}</option>
+                }
+              </select>
+            </label>
+            <label class="md-seletor">
+              <span class="sr-only">Tipo de gráfico</span>
+              <select (change)="mudarTipo(i, $event)">
+                @for (t of tiposPara(g.dados); track t.id) {
+                  <option [value]="t.id" [selected]="t.id === g.tipo">{{ t.rotulo }}</option>
+                }
+              </select>
+            </label>
+          </div>
+          <md-grafico [dados]="dadosDe(g.dados)" [tipo]="g.tipo" />
+        </section>
+      }
+
+      <section class="md-col md-sup-equipe" aria-label="Equipe">
+        <h2 class="md-sup-cabecalho">Equipe</h2>
+        <ul class="md-sup-pessoas">
+          @for (a of equipe(); track a.id) {
+            <li [class.off]="!a.online">
+              <span class="md-status" [class.on]="a.online"></span>
+              <span class="md-sup-pessoa-nome">{{ a.nome }}</span>
+              <span class="md-sup-carga md-contador" [title]="a.atendendo + ' em atendimento, ' + a.aguardando + ' aguardando cliente'">
+                {{ a.atendendo }}
+                @if (a.aguardando > 0) {
+                  <span class="luna">+{{ a.aguardando }}</span>
+                }
+              </span>
+            </li>
+          }
+        </ul>
+      </section>
+    </div>
+  </div>
+</main>

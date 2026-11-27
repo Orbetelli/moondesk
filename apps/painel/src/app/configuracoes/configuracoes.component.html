@@ -247,7 +247,8 @@
       }
 
       @case ('horario') {
-        <section class="md-col md-cartao md-cartao-medio">
+        <div class="md-config-grade">
+        <section class="md-col md-cartao">
           <h2 class="md-subtitulo">Horário de atendimento</h2>
           <p class="md-suave">Fora desse horário o SLA não conta, e o cliente recebe a mensagem de fora do expediente.</p>
           <ul class="md-linhas">
@@ -270,6 +271,60 @@
             }
           </ul>
         </section>
+
+        <section class="md-col md-cartao">
+          <h2 class="md-subtitulo">Mensagem fora do horário</h2>
+          <p class="md-suave">
+            Agora:
+            @if (abertoAgora()) {
+              <strong class="md-texto-ok">aberto</strong>
+            } @else {
+              <strong class="md-texto-fora">fechado</strong> · abre {{ proximaAbertura() }}
+            }
+          </p>
+
+          <div class="md-preferencia">
+            <span>
+              <strong>Responder automaticamente</strong>
+              <span class="md-opcao-sub">Quem chamar fora do horário recebe esta mensagem na hora</span>
+            </span>
+            <button
+              type="button"
+              class="md-interruptor"
+              role="switch"
+              [attr.aria-checked]="config.foraHorarioAtivo()"
+              aria-label="Responder automaticamente fora do horário"
+              (click)="config.foraHorarioAtivo.set(!config.foraHorarioAtivo())"
+            >
+              <span></span>
+            </button>
+          </div>
+
+          @if (config.foraHorarioAtivo()) {
+            <label class="md-campo">
+              Mensagem
+              <textarea #mensagemFora rows="5" [value]="config.mensagemForaHorario()" (input)="config.mensagemForaHorario.set(valor($event))"></textarea>
+            </label>
+            <div class="md-chips">
+              @for (v of variaveisFora; track v.nome) {
+                <button type="button" class="md-chip acao" (click)="inserirVariavelFora(v.nome)">{{ v.rotulo }}</button>
+              }
+            </div>
+            <div class="md-campo">
+              Prévia
+              <div class="md-msg minha md-previa">{{ previaForaHorario() }}</div>
+            </div>
+          }
+
+          <div class="md-dialogo-rodape">
+            <button type="button" class="md-btn" (click)="simularCliente()">Simular cliente chegando agora</button>
+          </div>
+          <p class="md-dica">
+            Para testar a mensagem: desmarque o dia de hoje (ou ajuste o horário) e clique em "Simular cliente chegando agora".
+          </p>
+        </section>
+        </div>
+
       }
 
       @case ('equipe') {
