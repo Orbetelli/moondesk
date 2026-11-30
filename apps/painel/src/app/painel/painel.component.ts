@@ -5,6 +5,7 @@ import { ConfigStore } from '../core/config.store';
 import { SomService } from '../core/som.service';
 import { TemaService } from '../core/tema.service';
 import { ChatComponent } from './chat.component';
+import { ClienteComponent } from './cliente.component';
 import { ListaChamadosComponent } from './lista-chamados.component';
 import { NovoContatoComponent } from './novo-contato.component';
 
@@ -22,7 +23,7 @@ function lerLargura(padrao: number): number {
 @Component({
   selector: 'md-painel',
   standalone: true,
-  imports: [ListaChamadosComponent, ChatComponent, NovoContatoComponent],
+  imports: [ListaChamadosComponent, ChatComponent, ClienteComponent, NovoContatoComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'md-pagina' },
   templateUrl: './painel.component.html',

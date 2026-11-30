@@ -51,6 +51,15 @@
             <span class="md-contador md-item-tempo" [style.color]="cor(c)">{{ sla(c).rotulo }}</span>
           </span>
           <span class="md-item-msg">{{ previa(c) }}</span>
+          @if (c.lembrete; as l) {
+            <span class="md-item-lembrete" [class.agora]="l.disparado">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                <circle cx="12" cy="13" r="8"></circle>
+                <path d="M12 9v4l2 2"></path>
+              </svg>
+              {{ l.disparado ? 'Hora de retornar' : 'Lembrete ' + dataCurta(l.quando) }}
+            </span>
+          }
           @if (store.aba() === 'todos') {
             <span class="md-item-quem">{{ quem(c) }}</span>
           }

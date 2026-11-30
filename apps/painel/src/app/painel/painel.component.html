@@ -70,6 +70,9 @@
       (dblclick)="definirLargura(padrao)"
     ></div>
     <md-chat />
+    @if (store.painelCliente() && store.selecionado()) {
+      <md-cliente />
+    }
   </div>
 </main>
 

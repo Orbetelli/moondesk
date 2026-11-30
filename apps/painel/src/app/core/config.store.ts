@@ -52,9 +52,6 @@ export class ConfigStore {
 
   readonly equipe = signal<Atendente[]>([
     { id: 'eu', nome: 'Ricardo', email: 'ricardo@exemplo.com', papel: 'admin', setores: ['Suporte', 'Vendas'], ativo: true, online: true },
-    { id: 'ana', nome: 'Ana', email: 'ana@exemplo.com', papel: 'atendente', setores: ['Suporte'], ativo: true, online: true },
-    { id: 'pedro', nome: 'Pedro', email: 'pedro@exemplo.com', papel: 'supervisor', setores: ['Suporte', 'Vendas'], ativo: true, online: true },
-    { id: 'carla', nome: 'Carla', email: 'carla@exemplo.com', papel: 'atendente', setores: ['Vendas'], ativo: true, online: false },
   ]);
 
   readonly atalhos = signal<Atalho[]>([
@@ -88,6 +85,26 @@ export class ConfigStore {
       escopo: 'pessoal',
     },
   ]);
+
+  readonly motivosFechamento = signal<string[]>([
+    'Dúvida respondida',
+    'Problema resolvido',
+    'Troca ou devolução',
+    'Venda realizada',
+    'Cliente sem retorno',
+    'Engano ou spam',
+    'Outro',
+  ]);
+
+  adicionarMotivo(motivo: string): void {
+    const m = motivo.trim();
+    if (!m || this.motivosFechamento().some((x) => x.toLowerCase() === m.toLowerCase())) return;
+    this.motivosFechamento.update((l) => [...l, m]);
+  }
+
+  removerMotivo(motivo: string): void {
+    this.motivosFechamento.update((l) => l.filter((x) => x !== motivo));
+  }
 
   readonly equipeAtiva = computed(() => this.equipe().filter((a) => a.ativo && !a.convitePendente));
 

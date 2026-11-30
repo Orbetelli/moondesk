@@ -1,5 +1,5 @@
 import { Route } from '@angular/router';
-import { logadoGuard, painelGuard, visitanteGuard } from './core/guards';
+import { logadoGuard, painelGuard, plataformaGuard, visitanteGuard } from './core/guards';
 
 export const appRoutes: Route[] = [
   {
@@ -19,6 +19,39 @@ export const appRoutes: Route[] = [
     path: 'r/:codigo',
     title: 'Acompanhe seu chamado',
     loadComponent: () => import('./rastreio/rastreio.component').then((m) => m.RastreioComponent),
+  },
+  {
+    // Painel da plataforma (equipe MoonDesk)
+    path: 'admin',
+    canActivate: [plataformaGuard],
+    loadComponent: () => import('./admin/admin-shell.component').then((m) => m.AdminShellComponent),
+    children: [
+      {
+        path: '',
+        title: 'Plataforma · MoonDesk',
+        loadComponent: () => import('./admin/visao-geral.component').then((m) => m.VisaoGeralComponent),
+      },
+      {
+        path: 'empresas',
+        title: 'Empresas · MoonDesk',
+        loadComponent: () => import('./admin/empresas.component').then((m) => m.EmpresasComponent),
+      },
+      {
+        path: 'empresas/:id',
+        title: 'Empresa · MoonDesk',
+        loadComponent: () => import('./admin/empresa-detalhe.component').then((m) => m.EmpresaDetalheComponent),
+      },
+      {
+        path: 'nova-empresa',
+        title: 'Nova empresa · MoonDesk',
+        loadComponent: () => import('./admin/nova-empresa.component').then((m) => m.NovaEmpresaComponent),
+      },
+      {
+        path: 'registro',
+        title: 'Registro · MoonDesk',
+        loadComponent: () => import('./admin/registro.component').then((m) => m.RegistroComponent),
+      },
+    ],
   },
   {
     path: '',

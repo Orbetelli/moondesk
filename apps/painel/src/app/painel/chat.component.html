@@ -43,12 +43,61 @@
             Aguardando retorno
           </button>
         }
+        @if (meu(c)) {
+          <div class="md-menu-ancora">
+            <button type="button" class="md-btn" (click)="abrirLembrete()" [attr.aria-expanded]="lembreteAberto()">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="12" cy="13" r="8"></circle>
+                <path d="M12 9v4l2 2M5 3 2 6M19 3l3 3"></path>
+              </svg>
+              Lembrete
+            </button>
+            @if (lembreteAberto()) {
+              <div class="md-menu md-menu-direita md-menu-lembrete" role="dialog" aria-label="Lembrete de retorno">
+                <label class="md-campo">
+                  Lembrar de quê? (opcional)
+                  <input [value]="lembreteNota()" (input)="lembreteNota.set(valorInput($event))" placeholder="Ex.: confirmar a entrega" />
+                </label>
+                <div class="md-lembrete-opcoes">
+                  @for (o of opcoesLembrete; track o.rotulo) {
+                    <button type="button" class="md-btn pequeno" (click)="marcarLembrete(c, o.quando())">{{ o.rotulo }}</button>
+                  }
+                </div>
+                <div class="md-lembrete-livre">
+                  <label class="sr-only" for="md-lembrete-hora">Escolher data e hora</label>
+                  <input
+                    id="md-lembrete-hora"
+                    type="datetime-local"
+                    [min]="minimoInput()"
+                    [value]="lembretePara()"
+                    (input)="lembretePara.set(valorInput($event))"
+                  />
+                  <button type="button" class="md-btn primario pequeno" (click)="marcarLembretePersonalizado(c)">Marcar</button>
+                </div>
+              </div>
+            }
+          </div>
+        }
         @if (c.status !== 'resolvido') {
           <button type="button" class="md-btn" (click)="transferirAberto.set(true)">Transferir</button>
         }
         @if (meu(c)) {
-          <button type="button" class="md-btn ok" (click)="store.resolver(c.id)">Resolver</button>
+          <button type="button" class="md-btn ok" (click)="resolverAberto.set(true)">Resolver</button>
         }
+        <button
+          type="button"
+          class="md-icone-btn"
+          [class.destaque]="store.painelCliente()"
+          [attr.aria-pressed]="store.painelCliente()"
+          (click)="store.alternarPainelCliente()"
+          aria-label="Painel do cliente"
+          title="Painel do cliente"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+            <path d="M15 4v16"></path>
+          </svg>
+        </button>
       </div>
     </header>
 
@@ -90,6 +139,17 @@
         }
       </div>
 
+      @if (c.lembrete && !c.lembrete.disparado) {
+        <span class="md-chip md-chip-lembrete">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="13" r="8"></circle>
+            <path d="M12 9v4l2 2"></path>
+          </svg>
+          Lembrete {{ dataCurta(c.lembrete.quando) }}
+          <button type="button" class="md-chip-x" (click)="store.removerLembrete(c.id)" aria-label="Cancelar lembrete">×</button>
+        </span>
+      }
+
       <button type="button" class="md-chip acao md-chip-direita" (click)="copiarRastreio(c)" title="Copiar link de rastreio do cliente">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"></path>
@@ -97,6 +157,21 @@
         Link de rastreio
       </button>
     </div>
+
+    @if (c.lembrete?.disparado) {
+      <div class="md-faixa-lembrete" role="status">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="12" cy="13" r="8"></circle>
+          <path d="M12 9v4l2 2M5 3 2 6M19 3l3 3"></path>
+        </svg>
+        <span class="md-faixa-texto">
+          <strong>Hora de retornar para {{ c.contato.nome.split(' ')[0] }}.</strong>
+          {{ c.lembrete.nota }}
+        </span>
+        <button type="button" class="md-btn pequeno" (click)="adiarLembrete(c, 60)">Adiar 1h</button>
+        <button type="button" class="md-btn pequeno primario" (click)="store.removerLembrete(c.id)">Concluir</button>
+      </div>
+    }
 
     <div class="md-mensagens" #rolagem>
       @if (c.resumoLuna) {
@@ -176,6 +251,39 @@
           </ul>
         }
 
+        @if ((c.agendadas ?? []).length > 0) {
+          <ul class="md-agendadas" aria-label="Mensagens agendadas">
+            @for (a of c.agendadas ?? []; track a.id) {
+              <li>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9"></circle>
+                  <path d="M12 7v5l3 2"></path>
+                </svg>
+                <span class="md-agendada-quando">{{ dataCurta(a.enviarEm) }}</span>
+                <span class="md-agendada-texto">{{ a.texto }}</span>
+                <button type="button" class="md-link-acao" (click)="store.cancelarAgendada(c.id, a.id)">Cancelar</button>
+              </li>
+            }
+          </ul>
+        }
+
+        @if (agendarAberto()) {
+          <div class="md-agendar">
+            <label class="md-campo">
+              Enviar em
+              <input type="datetime-local" [min]="minimoInput()" [value]="agendarPara()" (input)="agendarPara.set(valorInput($event))" />
+            </label>
+            <span class="md-suave">A mensagem escrita abaixo será enviada nesse horário.</span>
+            @if (erroAgendar()) {
+              <span class="md-erro">{{ erroAgendar() }}</span>
+            }
+            <div class="md-agendar-acoes">
+              <button type="button" class="md-btn pequeno" (click)="agendarAberto.set(false)">Cancelar</button>
+              <button type="button" class="md-btn pequeno primario" (click)="confirmarAgendar(c)" [disabled]="!texto().trim()">Agendar envio</button>
+            </div>
+          </div>
+        }
+
         <div class="md-modo" role="group" aria-label="Tipo de envio">
           <button type="button" [class.ativo]="modo() === 'mensagem'" (click)="modo.set('mensagem')">Mensagem</button>
           <button type="button" [class.ativo]="modo() === 'nota'" (click)="modo.set('nota')">Nota interna</button>
@@ -212,6 +320,19 @@
                 <path d="M21 11.5 12.5 20a5.5 5.5 0 0 1-7.8-7.8L13.2 3.7a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6L15 7"></path>
               </svg>
             </button>
+            <button
+              type="button"
+              class="md-icone-btn"
+              [class.destaque]="agendarAberto()"
+              (click)="abrirAgendar()"
+              aria-label="Agendar mensagem"
+              title="Agendar envio"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"></circle>
+                <path d="M12 7v5l3 2"></path>
+              </svg>
+            </button>
             <input
               #arquivo
               type="file"
@@ -242,10 +363,20 @@
       <footer class="md-compositor aviso">Assuma o chamado para responder.</footer>
     } @else if (c.status !== 'resolvido') {
       <footer class="md-compositor aviso">Este chamado está com {{ c.atendenteNome }}.</footer>
+    } @else if (c.fechamento) {
+      <footer class="md-compositor aviso">
+        Resolvido por {{ c.fechamento.porNome }} · <strong>{{ c.fechamento.motivo }}</strong>
+        @if (c.fechamento.comentario) {
+          · {{ c.fechamento.comentario }}
+        }
+      </footer>
     }
 
     @if (transferirAberto()) {
       <md-transferir [chamado]="c" (fechar)="transferirAberto.set(false)" />
+    }
+    @if (resolverAberto()) {
+      <md-resolver [chamado]="c" (fechar)="resolverAberto.set(false)" />
     }
   } @else {
     <div class="md-chat-vazio">

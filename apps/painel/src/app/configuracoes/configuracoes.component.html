@@ -246,6 +246,38 @@
         </section>
       }
 
+      @case ('motivos') {
+        <section class="md-col md-cartao md-cartao-medio">
+          <h2 class="md-subtitulo">Motivos de fechamento</h2>
+          <p class="md-suave">O atendente escolhe um destes ao resolver o chamado. Eles aparecem nos gráficos do supervisor.</p>
+          <ul class="md-linhas">
+            @for (m of config.motivosFechamento(); track m) {
+              <li class="md-linha">
+                <span>{{ m }}</span>
+                <span class="md-espaco"></span>
+                <span class="md-suave">{{ usosDoMotivo(m) }} chamado(s)</span>
+                <button
+                  type="button"
+                  class="md-icone-btn"
+                  (click)="config.removerMotivo(m)"
+                  [disabled]="config.motivosFechamento().length <= 1"
+                  [attr.aria-label]="'Remover motivo ' + m"
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path>
+                  </svg>
+                </button>
+              </li>
+            }
+          </ul>
+          <div class="md-adicionar">
+            <label class="sr-only" for="novo-motivo">Novo motivo</label>
+            <input id="novo-motivo" placeholder="Novo motivo, ex.: Orçamento enviado" [value]="novoNome()" (input)="novoNome.set(valor($event))" (keydown.enter)="adicionarMotivo()" />
+            <button type="button" class="md-btn primario" (click)="adicionarMotivo()" [disabled]="!novoNome().trim()">Adicionar</button>
+          </div>
+        </section>
+      }
+
       @case ('horario') {
         <div class="md-config-grade">
         <section class="md-col md-cartao">

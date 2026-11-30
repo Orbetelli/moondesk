@@ -28,3 +28,15 @@ export const visitanteGuard: CanActivateFn = async () => {
   await auth.aguardar();
   return auth.sessao() && auth.perfil() ? router.createUrlTree(['/']) : true;
 };
+
+/** Painel da plataforma (/admin): só para a equipe MoonDesk. */
+export const plataformaGuard: CanActivateFn = async () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  await auth.aguardar();
+
+  const perfil = auth.perfil();
+  if (!auth.sessao() || !perfil) return router.createUrlTree(['/entrar']);
+  if (perfil.trocar_senha) return router.createUrlTree(['/primeiro-acesso']);
+  return perfil.plataforma ? true : router.createUrlTree(['/']);
+};

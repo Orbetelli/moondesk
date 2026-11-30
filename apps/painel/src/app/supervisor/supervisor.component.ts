@@ -7,7 +7,7 @@ import { COR_FASE, calcularSla } from '../core/sla';
 import { LuaComponent } from '../painel/lua.component';
 import { FatiaGrafico, GraficoComponent, TipoGrafico } from './grafico.component';
 
-type DadosGrafico = 'status' | 'fases' | 'atendentes' | 'setores' | 'prioridade';
+type DadosGrafico = 'status' | 'fases' | 'atendentes' | 'setores' | 'prioridade' | 'motivos';
 
 interface ConfigGrafico {
   dados: DadosGrafico;
@@ -20,6 +20,7 @@ const OPCOES_DADOS: { id: DadosGrafico; rotulo: string; circular: boolean }[] = 
   { id: 'atendentes', rotulo: 'Chamados por atendente', circular: false },
   { id: 'setores', rotulo: 'Chamados por setor', circular: false },
   { id: 'prioridade', rotulo: 'Chamados por prioridade', circular: false },
+  { id: 'motivos', rotulo: 'Motivos de fechamento', circular: false },
 ];
 
 const OPCOES_TIPO: { id: TipoGrafico; rotulo: string }[] = [
@@ -168,6 +169,16 @@ export class SupervisorComponent {
           .setores()
           .filter((s) => !this.setor() || s.nome === this.setor())
           .map((s) => ({ rotulo: s.nome, valor: contar((x) => x.c.setor === s.nome), cor: 'var(--md-graf-1)' }));
+      case 'motivos': {
+        const resolvidos = this.store
+          .chamados()
+          .filter((c) => c.status === 'resolvido' && c.fechamento && (!this.setor() || c.setor === this.setor()));
+        return this.config
+          .motivosFechamento()
+          .map((m) => ({ rotulo: m, valor: resolvidos.filter((c) => c.fechamento?.motivo === m).length, cor: 'var(--md-graf-2)' }))
+          .filter((d) => d.valor > 0)
+          .sort((a, b) => b.valor - a.valor);
+      }
       case 'prioridade':
         return (['urgente', 'alta', 'media', 'baixa'] as Prioridade[]).map((p) => ({
           rotulo: ROTULO_PRIORIDADE[p],

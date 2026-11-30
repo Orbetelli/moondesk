@@ -57,6 +57,14 @@
     }
 
     <div class="md-nav-rodape">
+      @if (plataforma()) {
+        <a class="md-nav-btn" routerLink="/admin" routerLinkActive="ativo" aria-label="Painel da plataforma" title="Painel da plataforma">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"></path>
+            <path d="M9 12l2 2 4-4"></path>
+          </svg>
+        </a>
+      }
       <a class="md-avatar" routerLink="/perfil" routerLinkActive="ativo" aria-label="Meu perfil" title="Meu perfil">{{ inicial() }}</a>
       <button type="button" class="md-nav-btn" aria-label="Sair" title="Sair" (click)="sair()">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">

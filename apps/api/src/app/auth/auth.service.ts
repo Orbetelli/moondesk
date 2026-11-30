@@ -11,6 +11,8 @@ export interface Perfil {
   tema: 'escuro' | 'claro';
   som_notificacao: boolean;
   trocar_senha: boolean;
+  /** Papel na equipe MoonDesk (painel /admin). null = não é da plataforma. */
+  plataforma: 'dono' | 'suporte' | null;
 }
 
 @Injectable()
@@ -38,14 +40,25 @@ export class AuthService {
     return { token, perfil };
   }
 
-  perfil(usuarioId: string): Promise<Perfil | null> {
-    return this.db.comoUsuario(usuarioId, async (cliente) => {
-      const r = await cliente.query<Perfil>(
+  async perfil(usuarioId: string): Promise<Perfil | null> {
+    const perfil = await this.db.comoUsuario(usuarioId, async (cliente) => {
+      const r = await cliente.query<Omit<Perfil, 'plataforma'>>(
         `select id, empresa_id, nome, email, papel, tema, som_notificacao, trocar_senha
            from perfis where id = auth.uid()`,
       );
       return r.rows[0] ?? null;
     });
+    if (!perfil) return null;
+    return { ...perfil, plataforma: await this.papelPlataforma(usuarioId) };
+  }
+
+  /** Papel na equipe MoonDesk. Lido como dono do banco: a tabela fica fora do RLS das empresas. */
+  async papelPlataforma(usuarioId: string): Promise<Perfil['plataforma']> {
+    const [linha] = await this.db.query<{ papel: 'dono' | 'suporte' }>(
+      'select papel from plataforma_usuarios where usuario_id = $1 and ativo',
+      [usuarioId],
+    );
+    return linha?.papel ?? null;
   }
 
   async trocarSenha(usuarioId: string, novaSenha: string): Promise<void> {

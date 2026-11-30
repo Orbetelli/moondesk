@@ -45,6 +45,25 @@ export interface Mensagem {
   criadaEm: Date;
 }
 
+export interface MensagemAgendada {
+  id: string;
+  texto: string;
+  enviarEm: Date;
+}
+
+export interface Lembrete {
+  quando: Date;
+  nota: string;
+  disparado: boolean;
+}
+
+export interface Fechamento {
+  motivo: string;
+  comentario?: string;
+  em: Date;
+  porNome: string;
+}
+
 export interface NotaInterna {
   id: string;
   autorNome: string;
@@ -71,6 +90,9 @@ export interface Chamado {
   notas: NotaInterna[];
   naoLidas: number;
   atualizadoEm?: Date;
+  agendadas?: MensagemAgendada[];
+  lembrete?: Lembrete | null;
+  fechamento?: Fechamento;
 }
 
 export interface Atalho {

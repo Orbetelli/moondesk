@@ -18,6 +18,7 @@ export class ShellComponent {
 
   readonly inicial = computed(() => (this.auth.perfil()?.nome ?? '?').trim().charAt(0).toUpperCase());
   readonly gestor = computed(() => this.auth.perfil()?.papel !== 'atendente');
+  readonly plataforma = computed(() => !!this.auth.perfil()?.plataforma);
 
   async sair(): Promise<void> {
     await this.auth.sair();

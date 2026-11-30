@@ -8,11 +8,12 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { ChamadosStore } from '../core/chamados.store';
+import { ChamadosStore, dataCurta } from '../core/chamados.store';
 import { ConfigStore } from '../core/config.store';
 import { Anexo, Atalho, Chamado, Etiqueta, Prioridade, ROTULO_PRIORIDADE } from '../core/models';
 import { COR_FASE, calcularSla, formatarHora } from '../core/sla';
 import { LuaComponent } from './lua.component';
+import { ResolverComponent } from './resolver.component';
 import { TransferirComponent } from './transferir.component';
 
 interface ItemLinha {
@@ -27,11 +28,31 @@ interface ItemLinha {
 }
 
 const LIMITE_ANEXO = 16 * 1024 * 1024; // 16 MB, limite de mídia do WhatsApp
+const MIN = 60_000;
+
+/** Date → valor de <input type="datetime-local"> no horário local. */
+function paraInput(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function proximaHoraCheia(): Date {
+  const d = new Date(Date.now() + 60 * MIN);
+  d.setMinutes(0, 0, 0);
+  return d;
+}
+
+function amanhaAs(hora: number): Date {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  d.setHours(hora, 0, 0, 0);
+  return d;
+}
 
 @Component({
   selector: 'md-chat',
   standalone: true,
-  imports: [LuaComponent, TransferirComponent],
+  imports: [LuaComponent, TransferirComponent, ResolverComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './chat.component.html',
 })
@@ -48,6 +69,22 @@ export class ChatComponent {
   readonly etiquetasAbertas = signal(false);
   readonly transferirAberto = signal(false);
   readonly anexo = signal<Anexo | null>(null);
+  readonly resolverAberto = signal(false);
+  readonly lembreteAberto = signal(false);
+  readonly lembreteNota = signal('');
+  readonly lembretePara = signal('');
+  readonly agendarAberto = signal(false);
+  readonly agendarPara = signal('');
+  readonly erroAgendar = signal<string | null>(null);
+  readonly dataCurta = dataCurta;
+  readonly minimoInput = () => paraInput(new Date(Date.now() + MIN));
+
+  readonly opcoesLembrete: { rotulo: string; quando: () => Date }[] = [
+    { rotulo: 'Em 30 minutos', quando: () => new Date(Date.now() + 30 * MIN) },
+    { rotulo: 'Em 1 hora', quando: () => new Date(Date.now() + 60 * MIN) },
+    { rotulo: 'Em 3 horas', quando: () => new Date(Date.now() + 180 * MIN) },
+    { rotulo: 'Amanhã às 9h', quando: () => amanhaAs(9) },
+  ];
   readonly erroAnexo = signal<string | null>(null);
 
   readonly prioridades: { valor: Prioridade; rotulo: string }[] = (
@@ -79,6 +116,9 @@ export class ChatComponent {
       void this.store.selecionadoId();
       this.etiquetasAbertas.set(false);
       this.transferirAberto.set(false);
+      this.resolverAberto.set(false);
+      this.lembreteAberto.set(false);
+      this.agendarAberto.set(false);
     });
   }
 
@@ -130,6 +170,55 @@ export class ChatComponent {
     } catch {
       this.store.avisar(this.store.linkRastreio(c));
     }
+  }
+
+  // ---------------------------------------------------------- lembretes
+
+  abrirLembrete(): void {
+    this.lembreteNota.set('');
+    this.lembretePara.set(paraInput(proximaHoraCheia()));
+    this.lembreteAberto.set(!this.lembreteAberto());
+  }
+
+  marcarLembrete(c: Chamado, quando: Date): void {
+    if (quando.getTime() <= Date.now()) return;
+    this.store.definirLembrete(c.id, quando, this.lembreteNota());
+    this.lembreteAberto.set(false);
+  }
+
+  marcarLembretePersonalizado(c: Chamado): void {
+    const quando = new Date(this.lembretePara());
+    if (Number.isNaN(quando.getTime())) return;
+    this.marcarLembrete(c, quando);
+  }
+
+  adiarLembrete(c: Chamado, minutos: number): void {
+    this.store.definirLembrete(c.id, new Date(Date.now() + minutos * MIN), c.lembrete?.nota ?? '');
+  }
+
+  // ---------------------------------------------------------- agendadas
+
+  abrirAgendar(): void {
+    this.erroAgendar.set(null);
+    this.agendarPara.set(paraInput(proximaHoraCheia()));
+    this.agendarAberto.set(!this.agendarAberto());
+  }
+
+  confirmarAgendar(c: Chamado): void {
+    const texto = this.texto().trim();
+    const quando = new Date(this.agendarPara());
+    if (!texto) return this.erroAgendar.set('Escreva a mensagem antes de agendar.');
+    if (Number.isNaN(quando.getTime()) || quando.getTime() < Date.now() + MIN) {
+      return this.erroAgendar.set('Escolha um horário no futuro.');
+    }
+    this.store.agendar(c.id, texto, quando);
+    this.texto.set('');
+    this.agendarAberto.set(false);
+    this.erroAgendar.set(null);
+  }
+
+  valorInput(e: Event): string {
+    return (e.target as HTMLInputElement).value;
   }
 
   // --------------------------------------------------------- compositor

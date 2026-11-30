@@ -3,7 +3,7 @@ import { ChamadosStore } from '../core/chamados.store';
 import { ConfigStore, novoId } from '../core/config.store';
 import { Atalho, Atendente, CORES, Cor, Papel, Prioridade, ROTULO_PAPEL, ROTULO_PRIORIDADE } from '../core/models';
 
-type AbaConfig = 'atalhos' | 'sla' | 'setores' | 'etiquetas' | 'horario' | 'equipe';
+type AbaConfig = 'atalhos' | 'sla' | 'setores' | 'etiquetas' | 'motivos' | 'horario' | 'equipe';
 
 const ROTULO_COR: Record<Cor, string> = {
   gray: 'Cinza',
@@ -36,6 +36,7 @@ export class ConfiguracoesComponent {
     { id: 'sla', rotulo: 'SLA' },
     { id: 'setores', rotulo: 'Setores' },
     { id: 'etiquetas', rotulo: 'Etiquetas' },
+    { id: 'motivos', rotulo: 'Motivos' },
     { id: 'horario', rotulo: 'Horário' },
     { id: 'equipe', rotulo: 'Equipe' },
   ];
@@ -146,6 +147,15 @@ export class ConfiguracoesComponent {
   adicionarSetor(): void {
     this.config.adicionarSetor(this.novoNome(), this.novaCor());
     this.novoNome.set('');
+  }
+
+  adicionarMotivo(): void {
+    this.config.adicionarMotivo(this.novoNome());
+    this.novoNome.set('');
+  }
+
+  usosDoMotivo(motivo: string): number {
+    return this.store.chamados().filter((c) => c.fechamento?.motivo === motivo).length;
   }
 
   adicionarEtiqueta(): void {

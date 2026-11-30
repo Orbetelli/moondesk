@@ -6,9 +6,28 @@ import { SomService } from './som.service';
 
 const MIN = 60_000;
 
-function minutosAtras(m: number): Date {
-  return new Date(Date.now() - m * MIN);
+function lerPreferencia(chave: string, padrao: boolean): boolean {
+  try {
+    const v = localStorage.getItem(chave);
+    return v === null ? padrao : v === '1';
+  } catch {
+    return padrao;
+  }
 }
+
+/** "hoje 15:30", "amanhã 09:00" ou "30/11 09:00" */
+export function dataCurta(d: Date): string {
+  const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const hoje = new Date();
+  hoje.setHours(0, 0, 0, 0);
+  const alvo = new Date(d);
+  alvo.setHours(0, 0, 0, 0);
+  const dias = Math.round((alvo.getTime() - hoje.getTime()) / 86_400_000);
+  if (dias === 0) return `hoje ${hora}`;
+  if (dias === 1) return `amanhã ${hora}`;
+  return `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} ${hora}`;
+}
+
 
 function minutosDepois(m: number): Date {
   return new Date(Date.now() + m * MIN);
@@ -26,12 +45,15 @@ export class ChamadosStore {
   readonly eu: Usuario = { id: 'eu', nome: 'Ricardo' };
 
   readonly agora = signal(Date.now());
-  readonly chamados = signal<Chamado[]>(criarExemplos(this.eu));
+  readonly chamados = signal<Chamado[]>([]);
   readonly contatos = signal<Contato[]>(contatosUnicos(this.chamados()));
   readonly selecionadoId = signal<string | null>(null);
   readonly aba = signal<Aba>('meus');
   readonly busca = signal('');
   readonly aviso = signal<string | null>(null);
+
+  /** Coluna "Painel do cliente" ao lado do chat (preferência salva). */
+  readonly painelCliente = signal<boolean>(lerPreferencia('moondesk:painel-cliente', true));
 
   /** Atalhos que este atendente pode usar: da empresa, dos setores dele e os pessoais. */
   readonly atalhos = computed(() => {
@@ -48,7 +70,7 @@ export class ChamadosStore {
       this.chamados().filter(
         (c) => c.atendenteId === this.eu.id && (c.status === 'em_atendimento' || c.status === 'aguardando_cliente'),
       ),
-    ),
+    ).sort((a, b) => Number(!!b.lembrete?.disparado) - Number(!!a.lembrete?.disparado)),
   );
 
   /** Fila ordenada pela fase da lua: quem está mais perto de estourar vem primeiro. */
@@ -81,11 +103,9 @@ export class ChamadosStore {
 
   constructor() {
     setInterval(() => this.agora.set(Date.now()), 15_000);
+    setInterval(() => this.verificarHorarios(), 5_000);
     this.selecionadoId.set(this.meus()[0]?.id ?? null);
 
-    // Simulação: novos clientes entrando na fila
-    setTimeout(() => this.simularCliente('Gustavo Henrique', 'Meu cupom de frete grátis sumiu'), 40_000);
-    setTimeout(() => this.simularCliente('Larissa Prado', 'Vocês entregam em Santo André?'), 110_000);
   }
 
   // ----------------------------------------------------------- chamados
@@ -115,14 +135,6 @@ export class ChamadosStore {
     }
     this.atualizar(id, (x) => ({ ...x, status: 'aguardando_cliente', pausadoEm: new Date() }));
 
-    // Simulação: o cliente responde depois de alguns segundos
-    if (c.contato.nome === 'Juliana Mendes') {
-      setTimeout(() => {
-        if (this.buscar(id)?.status === 'aguardando_cliente') {
-          this.receberMensagem(id, 'Ah, entendi! Então chega na sexta mesmo? Obrigada!');
-        }
-      }, 8_000);
-    }
   }
 
   receberMensagem(id: string, texto: string): void {
@@ -155,10 +167,82 @@ export class ChamadosStore {
     }));
   }
 
-  resolver(id: string): void {
-    this.atualizar(id, (c) => ({ ...c, status: 'resolvido', pausadoEm: null }));
+  resolver(id: string, motivo: string, comentario = ''): void {
+    this.atualizar(id, (c) => ({
+      ...c,
+      status: 'resolvido',
+      pausadoEm: null,
+      lembrete: null,
+      fechamento: { motivo, comentario: comentario.trim() || undefined, em: new Date(), porNome: this.eu.nome },
+    }));
     this.selecionadoId.set(this.meus()[0]?.id ?? id);
     this.avisar('Chamado resolvido. A pesquisa de satisfação foi enviada ao cliente.');
+  }
+
+  // ------------------------------------------------ agendadas e lembretes
+
+  agendar(id: string, texto: string, enviarEm: Date): void {
+    this.atualizar(id, (c) => ({
+      ...c,
+      agendadas: [...(c.agendadas ?? []), { id: novoId(), texto, enviarEm }].sort(
+        (a, b) => a.enviarEm.getTime() - b.enviarEm.getTime(),
+      ),
+    }));
+    this.avisar(`Mensagem agendada para ${dataCurta(enviarEm)}.`);
+  }
+
+  cancelarAgendada(id: string, agendadaId: string): void {
+    this.atualizar(id, (c) => ({ ...c, agendadas: (c.agendadas ?? []).filter((a) => a.id !== agendadaId) }));
+  }
+
+  definirLembrete(id: string, quando: Date, nota: string): void {
+    this.atualizar(id, (c) => ({ ...c, lembrete: { quando, nota: nota.trim(), disparado: false } }));
+    this.avisar(`Lembrete marcado para ${dataCurta(quando)}.`);
+  }
+
+  removerLembrete(id: string): void {
+    this.atualizar(id, (c) => ({ ...c, lembrete: null }));
+  }
+
+  /** Envia as mensagens agendadas e dispara os lembretes que chegaram na hora. */
+  private verificarHorarios(): void {
+    const agora = Date.now();
+    for (const c of this.chamados()) {
+      const vencidas = (c.agendadas ?? []).filter((a) => a.enviarEm.getTime() <= agora);
+      if (vencidas.length) {
+        this.atualizar(c.id, (x) => ({
+          ...x,
+          agendadas: (x.agendadas ?? []).filter((a) => a.enviarEm.getTime() > agora),
+          mensagens: [
+            ...x.mensagens,
+            ...vencidas.map((a) => ({
+              id: novoId(),
+              autor: 'atendente' as const,
+              autorNome: this.eu.nome,
+              texto: a.texto,
+              criadaEm: new Date(),
+            })),
+          ],
+        }));
+        this.avisar(`Mensagem agendada enviada para ${c.contato.nome.split(' ')[0]}.`);
+      }
+
+      if (c.lembrete && !c.lembrete.disparado && c.lembrete.quando.getTime() <= agora) {
+        this.atualizar(c.id, (x) => (x.lembrete ? { ...x, lembrete: { ...x.lembrete, disparado: true } } : x));
+        this.som.tocar('alerta');
+        this.avisar(`Lembrete: retornar para ${c.contato.nome.split(' ')[0]}${c.lembrete.nota ? ' · ' + c.lembrete.nota : ''}`);
+      }
+    }
+  }
+
+  alternarPainelCliente(): void {
+    const novo = !this.painelCliente();
+    this.painelCliente.set(novo);
+    try {
+      localStorage.setItem('moondesk:painel-cliente', novo ? '1' : '0');
+    } catch {
+      /* sem localStorage */
+    }
   }
 
   /** Passa o chamado para outro atendente, ou devolve para a fila de um setor. */
@@ -391,89 +475,3 @@ function contatosUnicos(chamados: Chamado[]): Contato[] {
   return [...mapa.values()];
 }
 
-function criarExemplos(eu: Usuario): Chamado[] {
-  const contatos: Record<string, Contato> = {};
-  const contato = (nome: string, telefone: string, extra: Partial<Contato> = {}): Contato =>
-    (contatos[nome] ??= { id: novoId(), nome, telefone, etiquetas: [], criadoEm: minutosAtras(60 * 24 * 30), ...extra });
-
-  const c = (
-    protocolo: number,
-    pessoa: Contato,
-    assunto: string,
-    status: Chamado['status'],
-    inicioMin: number,
-    prazoMin: number,
-    atendente: Usuario | null,
-    mensagens: Mensagem[],
-    extra: Partial<Chamado> = {},
-  ): Chamado => ({
-    id: novoId(),
-    protocolo,
-    contato: pessoa,
-    assunto,
-    setor: 'Suporte',
-    prioridade: 'media',
-    etiquetas: [],
-    status,
-    atendenteId: atendente?.id ?? null,
-    atendenteNome: atendente?.nome ?? null,
-    slaInicio: minutosAtras(inicioMin),
-    prazoResolucao: minutosDepois(prazoMin),
-    pausadoEm: status === 'aguardando_cliente' ? minutosAtras(10) : null,
-    mensagens,
-    notas: [],
-    naoLidas: 0,
-    ...extra,
-  });
-
-  const msg = (texto: string, minAtras: number, autor: Mensagem['autor'] = 'contato', audio?: string): Mensagem => ({
-    id: novoId(),
-    autor,
-    texto,
-    audio,
-    autorNome: autor === 'atendente' ? eu.nome : undefined,
-    criadaEm: minutosAtras(minAtras),
-  });
-
-  const ana: Usuario = { id: 'ana', nome: 'Ana' };
-  const pedro: Usuario = { id: 'pedro', nome: 'Pedro' };
-
-  const juliana = contato('Juliana Mendes', '+5511987654321', { email: 'juliana@email.com', etiquetas: ['e1'] });
-  const andre = contato('André Costa', '+5511912345678');
-
-  return [
-    c(4821, juliana, 'Pedido #8812', 'em_atendimento', 20, 228, eu,
-      [
-        msg('Oi, boa tarde. Comprei um vestido de vocês semana passada e até agora nada, o rastreio parou de atualizar...', 20, 'contato', '2:14'),
-        msg('Boa tarde, Juliana! Aqui é o Ricardo. Já estou verificando o seu pedido #8812.', 15, 'atendente'),
-      ],
-      {
-        etiquetas: ['e1'],
-        resumoLuna:
-          'Cliente comprou um vestido no dia 20 e o pedido #8812 ainda não chegou. O rastreio não atualiza há 3 dias. Tom: chateada, quer saber se chega antes do fim de semana.',
-        notas: [{ id: novoId(), autorNome: 'Ana', texto: 'A transportadora confirmou atraso na rota, nova previsão é sexta.', criadaEm: minutosAtras(8) }],
-      },
-    ),
-    c(4822, contato('Carlos Pereira', '+5511955554444'), 'Troca de tamanho', 'em_atendimento', 144, 96, eu,
-      [msg('Quero trocar o tamanho da camisa, veio M e preciso de G.', 144)], { etiquetas: ['e3'] }),
-    c(4823, contato('Fernanda Lima', '+5511944443333'), 'Agendar visita', 'em_atendimento', 200, 40, eu,
-      [msg('Gostaria de agendar uma visita ao apartamento no sábado.', 200)], { setor: 'Vendas', prioridade: 'alta' }),
-    c(4824, contato('Roberto Alves', '+5511933332222'), 'Boleto não chegou', 'fila', 254, -14, null,
-      [msg('O boleto da segunda parcela não chegou no meu e-mail.', 254)], { naoLidas: 1, etiquetas: ['e4'] }),
-    c(4825, contato('Patrícia Souza', '+5511922221111'), 'Pedido veio errado', 'fila', 57, 3, null,
-      [msg('Pedi a cor azul e veio a vermelha. Preciso trocar urgente.', 57, 'contato', '1:08')],
-      { naoLidas: 2, prioridade: 'urgente', etiquetas: ['e5'] }),
-    c(4826, contato('Marcos Oliveira', '+5511911110000', { empresa: 'Oliveira Uniformes' }), 'Orçamento para 50 unidades', 'fila', 140, 100, null,
-      [msg('Vocês fazem preço para 50 unidades? É para a empresa.', 140)], { naoLidas: 1, setor: 'Vendas', etiquetas: ['e2'] }),
-    c(4827, contato('Beatriz Rocha', '+5511900009999'), 'Dúvida sobre o plano anual', 'fila', 20, 220, null,
-      [msg('O plano anual pode ser parcelado?', 20)], { naoLidas: 1, prioridade: 'baixa' }),
-    c(4818, contato('Lucas Martins', '+5511988887777'), 'Cupom não aplica', 'em_atendimento', 60, 180, ana,
-      [msg('O cupom BEMVINDO10 não está funcionando.', 60)]),
-    c(4815, contato('Sofia Ribeiro', '+5511977776666'), 'Nota fiscal da compra', 'aguardando_cliente', 90, 150, pedro,
-      [msg('Preciso da nota fiscal da compra do dia 18.', 90)], { etiquetas: ['e4'] }),
-    c(4810, andre, 'Produto com defeito', 'resolvido', 1500, -1200, ana,
-      [msg('O produto chegou com defeito.', 1500)], { etiquetas: ['e3'] }),
-    c(4790, juliana, 'Troca de vestido', 'resolvido', 20000, -18000, ana,
-      [msg('Quero trocar o vestido por outro modelo.', 20000)]),
-  ];
-}

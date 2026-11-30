@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
-import { ChamadosStore } from '../core/chamados.store';
+import { ChamadosStore, dataCurta } from '../core/chamados.store';
 import { Aba, Chamado } from '../core/models';
 import { COR_FASE, calcularSla } from '../core/sla';
 import { LuaComponent } from './lua.component';
@@ -14,6 +14,7 @@ import { LuaComponent } from './lua.component';
 export class ListaChamadosComponent {
   readonly store = inject(ChamadosStore);
   readonly novoContato = output<void>();
+  readonly dataCurta = dataCurta;
 
   readonly abas: { id: Aba; rotulo: string }[] = [
     { id: 'meus', rotulo: 'Meus' },

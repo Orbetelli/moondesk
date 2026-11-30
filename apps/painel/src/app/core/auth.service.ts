@@ -10,6 +10,7 @@ export interface Perfil {
   tema: 'escuro' | 'claro';
   som_notificacao: boolean;
   trocar_senha: boolean;
+  plataforma: 'dono' | 'suporte' | null;
 }
 
 export class ErroApi extends Error {
