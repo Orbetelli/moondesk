@@ -1,0 +1,517 @@
+<main class="md-main">
+  <header class="md-topo">
+    <h1 class="md-titulo">Configurações <span>· {{ config.empresa() }}</span></h1>
+  </header>
+
+  <nav class="md-abas-pagina" role="tablist" aria-label="Seções das configurações">
+    @for (a of abas(); track a.id) {
+      <button
+        type="button"
+        role="tab"
+        class="md-aba"
+        [class.ativa]="aba() === a.id"
+        [attr.aria-selected]="aba() === a.id"
+        (click)="aba.set(a.id); novoNome.set('')"
+      >
+        {{ a.rotulo }}
+      </button>
+    }
+  </nav>
+
+  <div class="md-config-conteudo">
+    @switch (aba()) {
+      @case ('atalhos') {
+        <div class="md-config-grade">
+          <section class="md-col md-cartao">
+            <div class="md-cartao-topo">
+              <div>
+                <h2 class="md-subtitulo">Atalhos</h2>
+                <p class="md-suave">Digite / no chat para usar. As variáveis entre chaves são trocadas sozinhas.</p>
+              </div>
+              <button type="button" class="md-btn primario" (click)="novoAtalho()">Novo atalho</button>
+            </div>
+            <ul class="md-linhas">
+              @for (a of config.atalhos(); track a.id) {
+                <li class="md-linha" [class.selecionada]="atalho()?.id === a.id">
+                  <button type="button" class="md-linha-principal" (click)="editarAtalho(a)">
+                    <span class="md-cmd">/{{ a.comando }}</span>
+                    <span>{{ a.descricao || a.conteudo }}</span>
+                    <span class="md-suave">{{ escopoTexto(a) }}</span>
+                  </button>
+                  <button type="button" class="md-icone-btn" (click)="removerAtalho(a)" [attr.aria-label]="'Remover /' + a.comando">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                      <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path>
+                    </svg>
+                  </button>
+                </li>
+              }
+            </ul>
+          </section>
+
+          @if (atalho(); as a) {
+            <section class="md-col md-cartao" aria-label="Editar atalho">
+              <h2 class="md-subtitulo">{{ a.comando ? '/' + a.comando : 'Novo atalho' }}</h2>
+
+              <label class="md-campo">
+                Comando
+                <span class="md-prefixo">
+                  <span>/</span>
+                  <input [value]="a.comando" (input)="campoAtalho('comando', $event)" placeholder="bomdia" maxlength="32" />
+                </span>
+              </label>
+              <label class="md-campo">
+                Descrição (aparece na lista ao digitar /)
+                <input [value]="a.descricao" (input)="campoAtalho('descricao', $event)" placeholder="Saudação com o nome do cliente" />
+              </label>
+              <label class="md-campo">
+                Texto
+                <textarea #conteudoAtalho rows="5" [value]="a.conteudo" (input)="campoAtalho('conteudo', $event)"></textarea>
+              </label>
+              <div class="md-chips">
+                @for (v of variaveis; track v.nome) {
+                  <button type="button" class="md-chip acao" (click)="inserirVariavel(v.nome)">{{ v.rotulo }}</button>
+                }
+              </div>
+
+              <div class="md-linha-campos">
+                <label class="md-campo">
+                  Quem pode usar
+                  <select (change)="escopoAtalho($event)">
+                    <option value="empresa" [selected]="a.escopo === 'empresa'">Toda a empresa</option>
+                    <option value="setor" [selected]="a.escopo === 'setor'">Um setor</option>
+                    <option value="pessoal" [selected]="a.escopo === 'pessoal'">Só eu</option>
+                  </select>
+                </label>
+                @if (a.escopo === 'setor') {
+                  <label class="md-campo">
+                    Setor
+                    <select (change)="setorAtalho($event)">
+                      @for (s of config.setores(); track s.id) {
+                        <option [value]="s.nome" [selected]="s.nome === a.setor">{{ s.nome }}</option>
+                      }
+                    </select>
+                  </label>
+                }
+              </div>
+
+              @if (previa()) {
+                <div class="md-campo">
+                  Prévia
+                  <div class="md-msg minha md-previa">{{ previa() }}</div>
+                </div>
+              }
+
+              @if (erroAtalho()) {
+                <p class="md-erro-caixa" role="alert">{{ erroAtalho() }}</p>
+              }
+
+              <div class="md-dialogo-rodape">
+                <button type="button" class="md-btn" (click)="atalho.set(null)">Cancelar</button>
+                <button type="button" class="md-btn primario" (click)="salvarAtalho()">Salvar atalho</button>
+              </div>
+            </section>
+          }
+        </div>
+      }
+
+      @case ('sla') {
+        <section class="md-col md-cartao md-cartao-medio">
+          <h2 class="md-subtitulo">Prazos de SLA por prioridade</h2>
+          <p class="md-suave">
+            O prazo conta só enquanto o atendente precisa responder. Em "aguardando retorno", ele pausa.
+          </p>
+          <div class="md-tabela-rolagem">
+            <table class="md-tabela">
+              <thead>
+                <tr>
+                  <th>Prioridade</th>
+                  <th>Primeira resposta (min)</th>
+                  <th>Resolução (horas)</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (p of config.politicas(); track p.prioridade) {
+                  <tr>
+                    <td>
+                      <span class="md-prioridade-rotulo">
+                        <span class="md-prioridade" [attr.data-prioridade]="p.prioridade"></span>
+                        {{ rotuloPrioridade[p.prioridade] }}
+                      </span>
+                    </td>
+                    <td>
+                      <input
+                        class="md-numero"
+                        type="number"
+                        min="1"
+                        [value]="p.primeiraRespostaMin"
+                        (change)="mudarSla(p.prioridade, 'primeiraRespostaMin', $event)"
+                        [attr.aria-label]="'Primeira resposta, prioridade ' + rotuloPrioridade[p.prioridade]"
+                      />
+                    </td>
+                    <td>
+                      <input
+                        class="md-numero"
+                        type="number"
+                        min="0.5"
+                        step="0.5"
+                        [value]="horas(p.resolucaoMin)"
+                        (change)="mudarSla(p.prioridade, 'resolucaoMin', $event)"
+                        [attr.aria-label]="'Resolução, prioridade ' + rotuloPrioridade[p.prioridade]"
+                      />
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <label class="md-check">
+            <input type="checkbox" [checked]="config.usaHorarioComercial()" (change)="config.usaHorarioComercial.set(marcado($event))" />
+            Contar o SLA só dentro do horário comercial
+          </label>
+        </section>
+      }
+
+      @case ('setores') {
+        <section class="md-col md-cartao md-cartao-medio">
+          <h2 class="md-subtitulo">Setores</h2>
+          <p class="md-suave">Cada atendente vê os chamados dos setores dele. Renomeie clicando no nome.</p>
+          <ul class="md-linhas">
+            @for (s of config.setores(); track s.id) {
+              <li class="md-linha">
+                <span class="md-chip-ponto" [attr.data-cor]="s.cor"></span>
+                <label class="sr-only" [attr.for]="'setor-' + s.id">Nome do setor</label>
+                <input
+                  class="md-inline"
+                  [id]="'setor-' + s.id"
+                  [value]="s.nome"
+                  (change)="config.renomearSetor(s.id, valor($event))"
+                />
+                <span class="md-suave">{{ atendentesDoSetor(s.nome) }} atendente(s)</span>
+                <button
+                  type="button"
+                  class="md-icone-btn"
+                  (click)="config.removerSetor(s.id)"
+                  [disabled]="config.setores().length <= 1"
+                  [attr.aria-label]="'Remover setor ' + s.nome"
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path>
+                  </svg>
+                </button>
+              </li>
+            }
+          </ul>
+          <div class="md-adicionar">
+            <label class="sr-only" for="novo-setor">Nome do novo setor</label>
+            <input id="novo-setor" placeholder="Novo setor, ex.: Financeiro" [value]="novoNome()" (input)="novoNome.set(valor($event))" (keydown.enter)="adicionarSetor()" />
+            <label class="sr-only" for="cor-setor">Cor</label>
+            <select id="cor-setor" (change)="novaCor.set($any(valor($event)))">
+              @for (c of cores; track c.valor) {
+                <option [value]="c.valor" [selected]="c.valor === novaCor()">{{ c.rotulo }}</option>
+              }
+            </select>
+            <button type="button" class="md-btn primario" (click)="adicionarSetor()" [disabled]="!novoNome().trim()">Adicionar</button>
+          </div>
+        </section>
+      }
+
+      @case ('etiquetas') {
+        <section class="md-col md-cartao md-cartao-medio">
+          <h2 class="md-subtitulo">Etiquetas</h2>
+          <p class="md-suave">
+            Use para marcar chamados e contatos: VIP, atacado, troca... Com <b>SLA especial</b>, todo contato com a etiqueta
+            herda o prazo (ex.: "Cliente exigente" resolve em 30 min). O SLA do próprio contato vale mais.
+          </p>
+          <ul class="md-linhas">
+            @for (e of config.etiquetas(); track e.id) {
+              <li class="md-linha">
+                <span class="md-chip"><span class="md-chip-ponto" [attr.data-cor]="e.cor"></span>{{ e.nome }}</span>
+                <span class="md-espaco"></span>
+                <label style="display: flex; align-items: center; gap: 6px; font-size: 13px">
+                  <input type="checkbox" [checked]="!!e.sla" (change)="alternarSlaEtiqueta(e.id, $event)" />
+                  SLA especial
+                </label>
+                @if (e.sla; as s) {
+                  <label style="display: flex; align-items: center; gap: 6px; font-size: 13px">
+                    resolver em
+                    <input type="number" min="1" style="width: 72px" [value]="s.resolucaoMin" [attr.aria-label]="'Minutos para resolver, etiqueta ' + e.nome" (change)="mudarSlaEtiqueta(e.id, 'resolucaoMin', $event)" />
+                    min
+                  </label>
+                  <label style="display: flex; align-items: center; gap: 6px; font-size: 13px">
+                    1ª resposta
+                    <input type="number" min="1" style="width: 64px" [value]="s.primeiraRespostaMin" [attr.aria-label]="'Minutos para a primeira resposta, etiqueta ' + e.nome" (change)="mudarSlaEtiqueta(e.id, 'primeiraRespostaMin', $event)" />
+                    min
+                  </label>
+                }
+                <button type="button" class="md-icone-btn" (click)="config.removerEtiqueta(e.id)" [attr.aria-label]="'Remover etiqueta ' + e.nome">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path>
+                  </svg>
+                </button>
+              </li>
+            }
+          </ul>
+          <div class="md-adicionar">
+            <label class="sr-only" for="nova-etiqueta">Nome da nova etiqueta</label>
+            <input id="nova-etiqueta" placeholder="Nova etiqueta" [value]="novoNome()" (input)="novoNome.set(valor($event))" (keydown.enter)="adicionarEtiqueta()" />
+            <label class="sr-only" for="cor-etiqueta">Cor</label>
+            <select id="cor-etiqueta" (change)="novaCor.set($any(valor($event)))">
+              @for (c of cores; track c.valor) {
+                <option [value]="c.valor" [selected]="c.valor === novaCor()">{{ c.rotulo }}</option>
+              }
+            </select>
+            <button type="button" class="md-btn primario" (click)="adicionarEtiqueta()" [disabled]="!novoNome().trim()">Adicionar</button>
+          </div>
+        </section>
+      }
+
+      @case ('motivos') {
+        <section class="md-col md-cartao md-cartao-medio">
+          <h2 class="md-subtitulo">Motivos de fechamento</h2>
+          <p class="md-suave">O atendente escolhe um destes ao resolver o chamado. Eles aparecem nos gráficos do supervisor.</p>
+          <ul class="md-linhas">
+            @for (m of config.motivosFechamento(); track m) {
+              <li class="md-linha">
+                <span>{{ m }}</span>
+                <span class="md-espaco"></span>
+                <span class="md-suave">{{ usosDoMotivo(m) }} chamado(s)</span>
+                <button
+                  type="button"
+                  class="md-icone-btn"
+                  (click)="config.removerMotivo(m)"
+                  [disabled]="config.motivosFechamento().length <= 1"
+                  [attr.aria-label]="'Remover motivo ' + m"
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path>
+                  </svg>
+                </button>
+              </li>
+            }
+          </ul>
+          <div class="md-adicionar">
+            <label class="sr-only" for="novo-motivo">Novo motivo</label>
+            <input id="novo-motivo" placeholder="Novo motivo, ex.: Orçamento enviado" [value]="novoNome()" (input)="novoNome.set(valor($event))" (keydown.enter)="adicionarMotivo()" />
+            <button type="button" class="md-btn primario" (click)="adicionarMotivo()" [disabled]="!novoNome().trim()">Adicionar</button>
+          </div>
+        </section>
+      }
+
+      @case ('horario') {
+        <div class="md-config-grade">
+        <section class="md-col md-cartao">
+          <h2 class="md-subtitulo">Horário de atendimento</h2>
+          <p class="md-suave">Fora desse horário o SLA não conta, e o cliente recebe a mensagem de fora do expediente.</p>
+          <ul class="md-linhas">
+            @for (h of config.horarios(); track h.dia) {
+              <li class="md-linha md-horario">
+                <label class="md-check">
+                  <input type="checkbox" [checked]="h.aberto" (change)="config.definirHorario(h.dia, { aberto: marcado($event) })" />
+                  {{ h.nome }}
+                </label>
+                @if (h.aberto) {
+                  <span class="md-horas">
+                    <input type="time" [value]="h.inicio" (change)="mudarHorario(h.dia, 'inicio', $event)" [attr.aria-label]="'Abre ' + h.nome" />
+                    <span class="md-suave">às</span>
+                    <input type="time" [value]="h.fim" (change)="mudarHorario(h.dia, 'fim', $event)" [attr.aria-label]="'Fecha ' + h.nome" />
+                  </span>
+                } @else {
+                  <span class="md-suave">Fechado</span>
+                }
+              </li>
+            }
+          </ul>
+        </section>
+
+        <section class="md-col md-cartao">
+          <h2 class="md-subtitulo">Mensagem fora do horário</h2>
+          <p class="md-suave">
+            Agora:
+            @if (abertoAgora()) {
+              <strong class="md-texto-ok">aberto</strong>
+            } @else {
+              <strong class="md-texto-fora">fechado</strong> · abre {{ proximaAbertura() }}
+            }
+          </p>
+
+          <div class="md-preferencia">
+            <span>
+              <strong>Responder automaticamente</strong>
+              <span class="md-opcao-sub">Quem chamar fora do horário recebe esta mensagem na hora</span>
+            </span>
+            <button
+              type="button"
+              class="md-interruptor"
+              role="switch"
+              [attr.aria-checked]="config.foraHorarioAtivo()"
+              aria-label="Responder automaticamente fora do horário"
+              (click)="config.foraHorarioAtivo.set(!config.foraHorarioAtivo())"
+            >
+              <span></span>
+            </button>
+          </div>
+
+          @if (config.foraHorarioAtivo()) {
+            <label class="md-campo">
+              Mensagem
+              <textarea #mensagemFora rows="5" [value]="config.mensagemForaHorario()" (input)="config.mensagemForaHorario.set(valor($event))"></textarea>
+            </label>
+            <div class="md-chips">
+              @for (v of variaveisFora; track v.nome) {
+                <button type="button" class="md-chip acao" (click)="inserirVariavelFora(v.nome)">{{ v.rotulo }}</button>
+              }
+            </div>
+            <div class="md-campo">
+              Prévia
+              <div class="md-msg minha md-previa">{{ previaForaHorario() }}</div>
+            </div>
+          }
+
+          <div class="md-dialogo-rodape">
+            <button type="button" class="md-btn" (click)="simularCliente()">Simular cliente chegando agora</button>
+          </div>
+          <p class="md-dica">
+            Para testar a mensagem: desmarque o dia de hoje (ou ajuste o horário) e clique em "Simular cliente chegando agora".
+          </p>
+        </section>
+        </div>
+
+      }
+
+      @case ('equipe') {
+        <section class="md-col md-cartao">
+          <div class="md-cartao-topo">
+            <div>
+              <h2 class="md-subtitulo">Equipe</h2>
+              <p class="md-suave">
+                Convide atendentes por e-mail. No primeiro acesso, cada um cria a própria senha.
+                <b>{{ config.acessosEmUso() }} de {{ config.contrato().limite }} acessos em uso.</b>
+              </p>
+            </div>
+            <button
+              type="button"
+              class="md-btn primario"
+              [disabled]="config.limiteAtingido()"
+              [title]="config.limiteAtingido() ? 'Limite do contrato atingido' : ''"
+              (click)="abrirConvite()"
+            >
+              Convidar atendente
+            </button>
+          </div>
+
+          @if (convite(); as c) {
+            <div class="md-convite">
+              <div class="md-linha-campos">
+                <label class="md-campo">
+                  Nome
+                  <input [value]="c.nome" (input)="campoConvite('nome', $event)" />
+                </label>
+                <label class="md-campo">
+                  E-mail
+                  <input type="email" [value]="c.email" (input)="campoConvite('email', $event)" />
+                </label>
+                <label class="md-campo">
+                  Papel
+                  <select (change)="campoConvite('papel', $event)">
+                    @for (p of papeis(); track p.valor) {
+                      <option [value]="p.valor" [selected]="p.valor === c.papel">{{ p.rotulo }}</option>
+                    }
+                  </select>
+                </label>
+              </div>
+              <div class="md-campo">
+                Setores
+                <span class="md-chips">
+                  @for (s of config.setores(); track s.id) {
+                    <button
+                      type="button"
+                      class="md-chip alternavel"
+                      [class.ligado]="c.setores.includes(s.nome)"
+                      [attr.aria-pressed]="c.setores.includes(s.nome)"
+                      (click)="alternarSetorConvite(s.nome)"
+                    >
+                      <span class="md-chip-ponto" [attr.data-cor]="s.cor"></span>{{ s.nome }}
+                    </button>
+                  }
+                </span>
+              </div>
+              @if (erroConvite()) {
+                <p class="md-erro-caixa" role="alert">{{ erroConvite() }}</p>
+              }
+              <div class="md-dialogo-rodape">
+                <button type="button" class="md-btn" (click)="convite.set(null)">Cancelar</button>
+                <button type="button" class="md-btn primario" (click)="enviarConvite()">Enviar convite</button>
+              </div>
+            </div>
+          }
+
+          <div class="md-tabela-rolagem">
+            <table class="md-tabela">
+              <thead>
+                <tr>
+                  <th>Atendente</th>
+                  <th>Papel</th>
+                  <th>Setores</th>
+                  <th>Situação</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (a of config.equipe(); track a.id) {
+                  <tr [class.inativa]="!a.ativo">
+                    <td>
+                      <div class="md-pessoa">
+                        <span class="md-status" [class.on]="a.online && a.ativo"></span>
+                        <span>
+                          <strong>{{ a.nome }}{{ souEu(a) ? ' (você)' : '' }}</strong>
+                          <span class="md-suave md-bloco">{{ a.email }}</span>
+                        </span>
+                      </div>
+                    </td>
+                    <td>
+                      @if (podeMudarPapel(a)) {
+                        <select (change)="mudarPapel(a, $event)" [attr.aria-label]="'Papel de ' + a.nome">
+                          @for (p of papeis(); track p.valor) {
+                            <option [value]="p.valor" [selected]="p.valor === a.papel">{{ p.rotulo }}</option>
+                          }
+                        </select>
+                      } @else {
+                        <span>{{ rotuloPapel[a.papel] }}</span>
+                      }
+                    </td>
+                    <td>
+                      <span class="md-chips">
+                        @for (s of config.setores(); track s.id) {
+                          <button
+                            type="button"
+                            class="md-chip alternavel"
+                            [class.ligado]="a.setores.includes(s.nome)"
+                            [attr.aria-pressed]="a.setores.includes(s.nome)"
+                            [disabled]="!podeEditar(a)"
+                            (click)="alternarSetorAtendente(a, s.nome)"
+                          >
+                            {{ s.nome }}
+                          </button>
+                        }
+                      </span>
+                    </td>
+                    <td>
+                      @if (a.convitePendente) {
+                        <span class="md-suave">Convite enviado</span>
+                      } @else if (!podeEditar(a)) {
+                        <span class="md-suave">{{ a.ativo ? 'Ativo' : 'Inativo' }}</span>
+                      } @else {
+                        <button type="button" class="md-btn pequeno" (click)="alternarAtivo(a)">
+                          {{ a.ativo ? 'Desativar' : 'Reativar' }}
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+    }
+  </div>
+</main>
