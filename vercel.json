@@ -1,0 +1,6 @@
+{
+  "framework": null,
+  "buildCommand": "npx nx build painel --configuration=production",
+  "outputDirectory": "dist/apps/painel/browser",
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+}
