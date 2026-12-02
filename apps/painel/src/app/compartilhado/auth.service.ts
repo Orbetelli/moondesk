@@ -26,6 +26,8 @@ export interface Permissoes {
   configCompleta: boolean;
   /** Convida supervisores e muda o papel das pessoas. */
   equipeCompleta: boolean;
+  /** Minha conta: contrato e autorização do suporte MoonDesk. */
+  conta: boolean;
 }
 
 export function permissoesDe(papel: PapelEmpresa | null): Permissoes {
@@ -36,6 +38,7 @@ export function permissoesDe(papel: PapelEmpresa | null): Permissoes {
     configuracoes: gestor || supervisor,
     configCompleta: gestor,
     equipeCompleta: gestor,
+    conta: gestor,
   };
 }
 
