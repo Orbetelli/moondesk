@@ -1,4 +1,5 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { AuthService } from './auth.service';
 import { ConfigStore, novoId } from './config.store';
 import { Aba, Anexo, Atalho, Chamado, Contato, Mensagem, OrigemSla, Prioridade, Usuario } from './models';
 import { calcularSla } from './sla';
@@ -36,12 +37,26 @@ function minutosDepois(m: number): Date {
  * Estado do painel. Começa vazio até ligar na API;
  * depois as ações viram chamadas à API e o Socket.io alimenta os signals.
  */
+function telaEstreita(): boolean {
+  try {
+    return window.matchMedia('(max-width: 1200px)').matches;
+  } catch {
+    return false;
+  }
+}
+
 @Injectable({ providedIn: 'root' })
 export class ChamadosStore {
   private readonly som = inject(SomService);
   private readonly config = inject(ConfigStore);
 
-  readonly eu: Usuario = { id: 'eu', nome: 'Ricardo' };
+  private readonly auth = inject(AuthService);
+
+  /** Quem está logado (id real do perfil no banco). */
+  get eu(): Usuario {
+    const p = this.auth.perfil();
+    return { id: p?.id ?? '', nome: p?.nome.split(' ')[0] ?? 'Você' };
+  }
 
   readonly agora = signal(Date.now());
   readonly chamados = signal<Chamado[]>([]);
@@ -52,13 +67,16 @@ export class ChamadosStore {
   readonly aviso = signal<string | null>(null);
 
   /** Coluna "Painel do cliente" ao lado do chat (preferência salva). */
-  readonly painelCliente = signal<boolean>(lerPreferencia('moondesk:painel-cliente', true));
+  // Em telas até 1200px o painel do cliente é uma gaveta por cima do chat: começa fechado
+  readonly painelCliente = signal<boolean>(
+    !telaEstreita() && lerPreferencia('moondesk:painel-cliente', true),
+  );
 
   /** Atalhos que este atendente pode usar: da empresa, dos setores dele e os pessoais. */
   readonly atalhos = computed(() => {
     const meusSetores = this.config.equipe().find((a) => a.id === this.eu.id)?.setores ?? [];
     return this.config
-      .atalhos()
+      .atalhosVisiveis()
       .filter((a) => a.escopo !== 'setor' || (a.setor !== undefined && meusSetores.includes(a.setor)));
   });
 
@@ -80,7 +98,25 @@ export class ChamadosStore {
     );
   });
 
-  readonly todos = computed(() => this.filtrar(this.chamados()));
+  /** Supervisor e gestor podem agir em qualquer chamado. */
+  readonly souSupervisor = computed(() => this.auth.pode().supervisor);
+
+  /**
+   * Aba "Todos": supervisor/gestor veem tudo; o atendente vê os chamados
+   * dos setores dele (e os que estão com ele).
+   */
+  readonly todos = computed(() => {
+    if (this.souSupervisor()) return this.filtrar(this.chamados());
+    const eu = this.eu.id;
+    const meusSetores = this.config.equipe().find((a) => a.id === eu)?.setores ?? [];
+    return this.filtrar(this.chamados().filter((c) => c.atendenteId === eu || meusSetores.includes(c.setor)));
+  });
+
+  /** Pode transferir, etiquetar e mudar prioridade: é dele, está na fila, ou é supervisor. */
+  podeMexer(c: Chamado): boolean {
+    if (c.status === 'resolvido') return false;
+    return this.souSupervisor() || c.status === 'fila' || c.atendenteId === this.eu.id;
+  }
 
   readonly listaAtual = computed(() => {
     const listas: Record<Aba, Chamado[]> = { meus: this.meus(), fila: this.fila(), todos: this.todos() };
@@ -104,6 +140,26 @@ export class ChamadosStore {
     setInterval(() => this.agora.set(Date.now()), 15_000);
     setInterval(() => this.verificarHorarios(), 5_000);
     this.selecionadoId.set(this.meus()[0]?.id ?? null);
+
+    // Trocou de usuário (saiu, ou entrou outra pessoa): limpa tudo o que era do anterior
+    let anterior: string | null | undefined;
+    effect(() => {
+      const atual = this.auth.perfil()?.id ?? null;
+      untracked(() => {
+        if (anterior !== undefined && anterior !== atual) this.limpar();
+        anterior = atual;
+      });
+    });
+  }
+
+  /** Esvazia chamados, contatos e seleção (usado ao trocar de usuário). */
+  limpar(): void {
+    this.chamados.set([]);
+    this.contatos.set([]);
+    this.selecionadoId.set(null);
+    this.aba.set('meus');
+    this.busca.set('');
+    this.aviso.set(null);
   }
 
   // ----------------------------------------------------------- chamados
@@ -114,7 +170,14 @@ export class ChamadosStore {
   }
 
   assumir(id: string): void {
-    this.atualizar(id, (c) => ({ ...c, status: 'em_atendimento', atendenteId: this.eu.id, atendenteNome: this.eu.nome }));
+    this.atualizar(id, (c) => {
+      // Supervisor assumindo o chamado de outra pessoa: fica registrado numa nota
+      const deOutro = c.atendenteId && c.atendenteId !== this.eu.id;
+      const notas = deOutro
+        ? [...c.notas, { id: novoId(), autorNome: this.eu.nome, texto: `Assumiu o chamado (estava com ${c.atendenteNome}).`, criadaEm: new Date() }]
+        : c.notas;
+      return { ...c, status: 'em_atendimento', atendenteId: this.eu.id, atendenteNome: this.eu.nome, notas };
+    });
     this.aba.set('meus');
     this.selecionar(id);
   }
@@ -460,7 +523,8 @@ export class ChamadosStore {
   }
 
   private proximoProtocolo(): number {
-    return Math.max(...this.chamados().map((c) => c.protocolo)) + 1;
+    // Começa em 1001 quando ainda não há chamados (Math.max() de lista vazia dá -Infinity)
+    return Math.max(1000, ...this.chamados().map((c) => c.protocolo)) + 1;
   }
 
   private filtrar(lista: Chamado[]): Chamado[] {

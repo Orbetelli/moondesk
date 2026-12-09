@@ -14,6 +14,7 @@ import { AdminStore } from '../estrutura/admin.store';
 /** /admin/empresas — todas as empresas clientes, com busca e filtros. */
 @Component({
   selector: 'md-admin-empresas',
+  host: { class: 'md-pagina' },
   standalone: true,
   imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,

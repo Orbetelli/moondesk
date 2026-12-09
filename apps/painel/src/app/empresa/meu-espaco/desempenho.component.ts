@@ -18,7 +18,7 @@ const MIN = 60_000;
       <header class="md-topo">
         <h1 class="md-titulo">Meu desempenho</h1>
         <span class="md-espaco"></span>
-        <div class="md-segmentado" role="group" aria-label="Período">
+        <div class="md-segmentado md-segmentado-linha" role="group" aria-label="Período">
           @for (p of periodos; track p.id) {
             <button type="button" class="md-btn" [class.primario]="periodo() === p.id" [attr.aria-pressed]="periodo() === p.id" (click)="periodo.set(p.id)">
               {{ p.rotulo }}

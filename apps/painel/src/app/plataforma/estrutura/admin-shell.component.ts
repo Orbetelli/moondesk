@@ -145,14 +145,14 @@ import { AdminStore } from './admin.store';
       .ad-numeros {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-        gap: 1px;
-        background: var(--md-linha);
+        background: var(--md-superficie);
         border: 1px solid var(--md-linha);
         border-radius: 12px;
         overflow: hidden;
       }
+      /* linhas desenhadas em cada número: sobra de grade não aparece como bloco vazio */
       .ad-numero {
-        background: var(--md-superficie);
+        box-shadow: 1px 0 0 var(--md-linha), 0 1px 0 var(--md-linha);
         padding: 14px 16px;
         display: flex;
         flex-direction: column;

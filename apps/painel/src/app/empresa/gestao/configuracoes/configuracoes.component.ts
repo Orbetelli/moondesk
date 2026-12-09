@@ -120,7 +120,7 @@ export class ConfiguracoesComponent {
     if (!a) return;
     if (!a.comando) return this.erroAtalho.set('Informe o comando, por exemplo: bomdia');
     if (!a.conteudo.trim()) return this.erroAtalho.set('Escreva o texto do atalho.');
-    const repetido = this.config.atalhos().some((x) => x.id !== a.id && x.comando === a.comando && x.escopo === a.escopo);
+    const repetido = this.config.atalhosVisiveis().some((x) => x.id !== a.id && x.comando === a.comando && x.escopo === a.escopo);
     if (repetido) return this.erroAtalho.set(`Já existe um atalho /${a.comando} nesse escopo.`);
 
     this.config.salvarAtalho({ ...a, descricao: a.descricao.trim(), conteudo: a.conteudo.trim() });

@@ -1,0 +1,45 @@
+<div class="md-entrada-pagina">
+  <div class="md-cartao-login md-rastreio">
+    <div class="md-marca">
+      <svg width="40" height="40" viewBox="0 0 72 72" aria-hidden="true">
+        <defs>
+          <mask id="md-rastreio-mascara">
+            <rect width="72" height="72" fill="#fff"></rect>
+            <circle cx="47" cy="26" r="22" fill="#000"></circle>
+          </mask>
+        </defs>
+        <circle cx="34" cy="36" r="24" mask="url(#md-rastreio-mascara)" [style.fill]="'var(--md-destaque)'"></circle>
+      </svg>
+      <div>
+        <div class="md-marca-nome md-marca-pequena">{{ config.empresa() }}</div>
+        <div class="md-marca-slogan">Acompanhe seu atendimento</div>
+      </div>
+    </div>
+
+    @if (chamado(); as c) {
+      <div>
+        <h1 class="md-login-titulo">Chamado #{{ c.protocolo }}</h1>
+        <p class="md-login-texto">{{ c.assunto }}</p>
+      </div>
+
+      <ol class="md-etapas">
+        @for (e of etapas(); track e.titulo) {
+          <li class="md-etapa" [attr.data-estado]="e.estado">
+            <span class="md-etapa-marca" aria-hidden="true"></span>
+            <span>
+              <strong>{{ e.titulo }}</strong>
+              @if (e.estado !== 'futura') {
+                <span class="md-opcao-sub">{{ e.texto }}</span>
+              }
+            </span>
+          </li>
+        }
+      </ol>
+
+      <p class="md-login-rodape">Atualizado em {{ atualizado() }}. Para falar com a gente, responda pelo WhatsApp.</p>
+    } @else {
+      <h1 class="md-login-titulo">Chamado não encontrado</h1>
+      <p class="md-login-texto">Confira se o link está completo. Ele chega pelo WhatsApp no começo do atendimento.</p>
+    }
+  </div>
+</div>

@@ -1,4 +1,5 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { AuthService } from './auth.service';
 import { Atalho, Atendente, Contato, Cor, Etiqueta, HorarioDia, OrigemSla, Papel, PoliticaSla, Prioridade, Setor, SlaEspecial } from './models';
 
 function paraMinutos(hhmm: string): number {
@@ -16,7 +17,10 @@ export function novoId(): string {
  */
 @Injectable({ providedIn: 'root' })
 export class ConfigStore {
-  readonly empresa = signal('Loja Exemplo');
+  private readonly auth = inject(AuthService);
+
+  /** Nome da empresa. Vem do banco depois do login (GET /empresa). */
+  readonly empresa = signal('');
 
   /**
    * Contrato da empresa com a MoonDesk. Por enquanto um exemplo;
@@ -64,9 +68,45 @@ export class ConfigStore {
     { dia: 0, nome: 'Domingo', aberto: false, inicio: '09:00', fim: '13:00' },
   ]);
 
-  readonly equipe = signal<Atendente[]>([
-    { id: 'eu', nome: 'Ricardo', email: 'ricardo@exemplo.com', papel: 'admin', setores: ['Suporte', 'Vendas'], ativo: true, online: true },
-  ]);
+  /** Equipe da empresa. Vem do banco depois do login (ids reais dos perfis). */
+  readonly equipe = signal<Atendente[]>([]);
+
+  constructor() {
+    // Ao entrar (ou trocar de usuário), busca empresa e equipe no banco
+    effect(() => {
+      const perfil = this.auth.perfil();
+      if (perfil) {
+        void this.carregarEmpresa(perfil.id);
+      } else {
+        // Saiu: não deixa a equipe e o nome da empresa para o próximo usuário
+        this.empresa.set('');
+        this.equipe.set([]);
+      }
+    });
+  }
+
+  private async carregarEmpresa(meuId: string): Promise<void> {
+    try {
+      const r = await this.auth.chamar<{
+        nome: string;
+        equipe: { id: string; nome: string; email: string; papel: Papel; online: boolean; setores: string[] }[];
+      }>('GET', '/empresa');
+      if (r.nome) this.empresa.set(r.nome);
+      this.equipe.set(
+        r.equipe.map((m) => ({
+          id: m.id,
+          nome: m.nome,
+          email: m.email,
+          papel: m.papel,
+          setores: m.setores,
+          ativo: true,
+          online: m.id === meuId || m.online,
+        })),
+      );
+    } catch {
+      /* API fora do ar: o painel segue com o que já tem */
+    }
+  }
 
   readonly atalhos = signal<Atalho[]>([
     {
@@ -96,7 +136,7 @@ export class ConfigStore {
       comando: 'obrigado',
       descricao: 'Encerramento cordial',
       conteudo: 'Obrigado pelo contato, {cliente_nome}! Qualquer coisa é só chamar.',
-      escopo: 'pessoal',
+      escopo: 'empresa',
     },
   ]);
 
@@ -204,7 +244,15 @@ export class ConfigStore {
 
   // ------------------------------------------------------------ atalhos
 
+  /** Atalhos que quem está logado enxerga: os pessoais só aparecem para o dono. */
+  readonly atalhosVisiveis = computed(() => {
+    const meuId = this.auth.perfil()?.id;
+    return this.atalhos().filter((a) => a.escopo !== 'pessoal' || (!!meuId && a.dono === meuId));
+  });
+
   salvarAtalho(a: Atalho): void {
+    // "Só eu" fica com o dono = quem salvou; nos outros escopos não há dono
+    a = a.escopo === 'pessoal' ? { ...a, dono: a.dono ?? this.auth.perfil()?.id } : { ...a, dono: undefined };
     this.atalhos.update((l) => (l.some((x) => x.id === a.id) ? l.map((x) => (x.id === a.id ? a : x)) : [...l, a]));
   }
 

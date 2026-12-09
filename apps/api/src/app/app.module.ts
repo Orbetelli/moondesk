@@ -7,6 +7,7 @@ import { AuthService } from './auth/auth.service';
 import { JwtGuard } from './auth/jwt.guard';
 import { PlataformaGuard } from './auth/plataforma.guard';
 import { DbService } from './db/db.service';
+import { EmpresaController } from './empresa/empresa.controller';
 
 @Module({
   imports: [
@@ -18,7 +19,7 @@ import { DbService } from './db/db.service';
       },
     }),
   ],
-  controllers: [AppController, AuthController],
+  controllers: [AppController, AuthController, EmpresaController],
   providers: [AppService, DbService, AuthService, JwtGuard, PlataformaGuard],
 })
 export class AppModule {}

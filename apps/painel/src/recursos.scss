@@ -406,15 +406,38 @@ md-cliente {
   }
 }
 
-@media (max-width: 1100px) {
-  md-cliente {
-    display: none;
-  }
-}
-
 @media (max-width: 600px) {
   .md-motivos,
   .md-lembrete-opcoes {
     grid-template-columns: 1fr;
   }
+}
+
+// ---------------------------------------- telas médias e celular
+// Lista + chat + painel do cliente não cabem lado a lado: o painel do
+// cliente vira uma gaveta por cima do chat (abre e fecha pelo mesmo botão).
+@media (max-width: 1200px) {
+  md-cliente {
+    position: fixed;
+    z-index: 30;
+    top: 12px;
+    right: 12px;
+    bottom: 12px;
+    width: min(340px, 90vw);
+    margin-left: 0;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+    border-radius: 12px;
+  }
+}
+
+// Supervisor acompanhando chamado de outra pessoa: só nota interna
+.md-compositor-dica {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--md-texto-suave);
+}
+
+.md-chip.acao:disabled {
+  opacity: 0.45;
+  cursor: default;
 }

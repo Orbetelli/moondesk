@@ -118,6 +118,8 @@ export interface Atalho {
   conteudo: string;
   escopo: 'empresa' | 'setor' | 'pessoal';
   setor?: string;
+  /** Id de quem criou. Só vale para escopo 'pessoal': os outros não veem. */
+  dono?: string;
 }
 
 export interface Usuario {

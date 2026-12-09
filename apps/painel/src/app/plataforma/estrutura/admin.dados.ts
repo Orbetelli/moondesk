@@ -477,27 +477,40 @@ export interface DadosCnpj {
   email: string;
 }
 
-export async function consultarCnpj(cnpj: string): Promise<DadosCnpj | null> {
-  try {
-    const r = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${soDigitos(cnpj)}`);
-    if (!r.ok) return null;
-    const j = (await r.json()) as Record<string, unknown>;
-    const txt = (k: string): string => (typeof j[k] === 'string' ? (j[k] as string) : '');
-    const endereco = [txt('descricao_tipo_de_logradouro'), txt('logradouro')].filter(Boolean).join(' ');
-    const partes = [endereco, txt('numero'), txt('bairro')].filter(Boolean).join(', ');
-    return {
-      razaoSocial: txt('razao_social'),
-      nomeFantasia: txt('nome_fantasia'),
-      cep: formatarCep(String(j['cep'] ?? '')),
-      estado: txt('uf'),
-      cidade: capitalizar(txt('municipio')),
-      endereco: capitalizar(partes),
-      telefone: formatarTelefone(txt('ddd_telefone_1')),
-      email: txt('email').toLowerCase(),
-    };
-  } catch {
-    return null;
+/**
+ * Busca o CNPJ na BrasilAPI.
+ * - dados: achou
+ * - 'nao-encontrado': a Receita não tem esse CNPJ (404)
+ * - null: serviço lento ou fora do ar (vale tentar de novo)
+ * Tenta duas vezes, com 8 segundos de limite cada.
+ */
+export async function consultarCnpj(cnpj: string): Promise<DadosCnpj | 'nao-encontrado' | null> {
+  for (let tentativa = 0; tentativa < 2; tentativa++) {
+    try {
+      const r = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${soDigitos(cnpj)}`, {
+        signal: AbortSignal.timeout(8000),
+      });
+      if (r.status === 404 || r.status === 400) return 'nao-encontrado';
+      if (!r.ok) continue;
+      const j = (await r.json()) as Record<string, unknown>;
+      const txt = (k: string): string => (typeof j[k] === 'string' ? (j[k] as string) : '');
+      const endereco = [txt('descricao_tipo_de_logradouro'), txt('logradouro')].filter(Boolean).join(' ');
+      const partes = [endereco, txt('numero'), txt('bairro')].filter(Boolean).join(', ');
+      return {
+        razaoSocial: txt('razao_social'),
+        nomeFantasia: txt('nome_fantasia'),
+        cep: formatarCep(String(j['cep'] ?? '')),
+        estado: txt('uf'),
+        cidade: capitalizar(txt('municipio')),
+        endereco: capitalizar(partes),
+        telefone: formatarTelefone(txt('ddd_telefone_1')),
+        email: txt('email').toLowerCase(),
+      };
+    } catch {
+      /* lento ou sem conexão: tenta mais uma vez */
+    }
   }
+  return null;
 }
 
 export interface DadosCep {

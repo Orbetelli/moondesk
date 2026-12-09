@@ -7,6 +7,7 @@ import { AdminStore } from '../estrutura/admin.store';
 /** /admin — números da plataforma e o que precisa de atenção hoje. */
 @Component({
   selector: 'md-admin-visao-geral',
+  host: { class: 'md-pagina' },
   standalone: true,
   imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -31,6 +31,7 @@ type Edicao = Pick<Empresa, 'nomeFantasia' | 'razaoSocial' | 'cidade' | 'estado'
 /** /admin/empresas/:id — contrato, uso, convite e histórico de uma empresa. */
 @Component({
   selector: 'md-admin-empresa-detalhe',
+  host: { class: 'md-pagina' },
   standalone: true,
   imports: [RouterLink, EquipeEmpresaComponent, FrasesEmpresaComponent, RelatorioEmpresaComponent, FinanceiroEmpresaComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,

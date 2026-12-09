@@ -6,6 +6,7 @@ import { AdminStore } from '../estrutura/admin.store';
 /** /admin/equipe — quem trabalha na MoonDesk. Só o Dono. */
 @Component({
   selector: 'md-admin-equipe',
+  host: { class: 'md-pagina' },
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `

@@ -25,6 +25,7 @@ const VAZIO: Rascunho = {
 /** /admin/comunicados — avisos da MoonDesk que aparecem no painel das empresas. */
 @Component({
   selector: 'md-admin-comunicados',
+  host: { class: 'md-pagina' },
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `

@@ -47,6 +47,7 @@ const PASSOS = ['Identificação', 'Localização', 'Responsável', 'Contrato', 
 /** /admin/nova-empresa — cadastro da empresa cliente em 5 passos. */
 @Component({
   selector: 'md-admin-nova-empresa',
+  host: { class: 'md-pagina' },
   standalone: true,
   imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -486,8 +487,12 @@ export class NovaEmpresaComponent {
     this.buscandoCnpj.set(true);
     const dados = await consultarCnpj(this.f().cnpj);
     this.buscandoCnpj.set(false);
+    if (dados === 'nao-encontrado') {
+      this.avisoCnpj.set('A Receita não tem este CNPJ. Confira os números ou preencha os dados à mão.');
+      return;
+    }
     if (!dados) {
-      this.avisoCnpj.set('Não encontrei este CNPJ. Preencha os dados à mão.');
+      this.avisoCnpj.set('A consulta de CNPJ está lenta ou fora do ar. Tente de novo em instantes ou preencha à mão.');
       return;
     }
     this.f.update((f) => ({

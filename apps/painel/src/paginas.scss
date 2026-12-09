@@ -819,6 +819,13 @@ a.md-nav-btn {
   gap: 8px;
 }
 
+// Variação em uma linha só (ex.: Hoje · 7 dias · 30 dias)
+.md-segmentado-linha {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: max-content;
+}
+
 .md-preferencia {
   display: flex;
   justify-content: space-between;

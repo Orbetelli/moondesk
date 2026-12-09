@@ -83,10 +83,13 @@
             }
           </div>
         }
-        @if (c.status !== 'resolvido') {
+        @if (supervisionando(c)) {
+          <button type="button" class="md-btn" (click)="store.assumir(c.id)" [title]="'Passa o chamado de ' + c.atendenteNome + ' para você'">Assumir</button>
+        }
+        @if (store.podeMexer(c)) {
           <button type="button" class="md-btn" (click)="transferirAberto.set(true)">Transferir</button>
         }
-        @if (meu(c)) {
+        @if (meu(c) || supervisionando(c)) {
           <button type="button" class="md-btn ok" (click)="resolverAberto.set(true)">Resolver</button>
         }
         <button
@@ -111,7 +114,7 @@
       <label class="md-seletor">
         <span class="sr-only">Prioridade</span>
         <span class="md-prioridade" [attr.data-prioridade]="c.prioridade" aria-hidden="true"></span>
-        <select (change)="mudarPrioridade(c, $event)" [disabled]="c.status === 'resolvido'">
+        <select (change)="mudarPrioridade(c, $event)" [disabled]="!store.podeMexer(c)">
           @for (p of prioridades; track p.valor) {
             <option [value]="p.valor" [selected]="p.valor === c.prioridade">Prioridade {{ p.rotulo }}</option>
           }
@@ -126,6 +129,7 @@
         <button
           type="button"
           class="md-chip acao"
+          [disabled]="!store.podeMexer(c)"
           (click)="etiquetasAbertas.set(!etiquetasAbertas())"
           [attr.aria-expanded]="etiquetasAbertas()"
         >
@@ -234,8 +238,11 @@
       }
     </div>
 
-    @if (meu(c)) {
+    @if (meu(c) || supervisionando(c)) {
       <footer class="md-compositor">
+        @if (supervisionando(c)) {
+          <p class="md-compositor-dica">Chamado com {{ c.atendenteNome }}. A nota interna aparece para a equipe; para falar com o cliente, assuma o chamado.</p>
+        }
         @if (sugestoes().length > 0) {
           <ul class="md-atalhos" role="listbox" aria-label="Atalhos">
             @for (a of sugestoes(); track a.id; let i = $index) {
@@ -290,7 +297,9 @@
         }
 
         <div class="md-modo" role="group" aria-label="Tipo de envio">
-          <button type="button" [class.ativo]="modo() === 'mensagem'" (click)="modo.set('mensagem')">Mensagem</button>
+          @if (meu(c)) {
+            <button type="button" [class.ativo]="modo() === 'mensagem'" (click)="modo.set('mensagem')">Mensagem</button>
+          }
           <button type="button" [class.ativo]="modo() === 'nota'" (click)="modo.set('nota')">Nota interna</button>
         </div>
 

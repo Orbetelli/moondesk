@@ -6,6 +6,7 @@ import { AdminStore } from '../estrutura/admin.store';
 /** /admin/financeiro — faturamento e faturas de todas as empresas (controle manual). */
 @Component({
   selector: 'md-admin-financeiro',
+  host: { class: 'md-pagina' },
   standalone: true,
   imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,

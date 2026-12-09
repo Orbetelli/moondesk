@@ -234,9 +234,18 @@ const ROTULO_STATUS: Record<Chamado['status'], string> = {
       }
     }
 
-    @media (max-width: 1100px) {
+    /* Até 1200px (notebook e celular): vira gaveta por cima do chat */
+    @media (max-width: 1200px) {
       :host {
-        display: none;
+        position: fixed;
+        z-index: 30;
+        top: 12px;
+        right: 12px;
+        bottom: 12px;
+        width: min(340px, calc(100vw - 24px));
+        margin-left: 0;
+        border-radius: 12px;
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
       }
     }
   `],

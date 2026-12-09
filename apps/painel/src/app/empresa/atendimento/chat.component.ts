@@ -1,13 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  ElementRef,
-  ViewChild,
-  computed,
-  effect,
-  inject,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, ViewChild, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ChamadosStore, dataCurta } from '../../compartilhado/chamados.store';
 import { ConfigStore } from '../../compartilhado/config.store';
 import { Anexo, Atalho, Chamado, Etiqueta, Prioridade, ROTULO_PRIORIDADE } from '../../compartilhado/models';
@@ -111,9 +102,12 @@ export class ChatComponent {
       });
     });
 
-    // Fecha os menus ao trocar de chamado
+    // Fecha os menus ao trocar de chamado. Em chamado de outra pessoa
+    // (supervisor acompanhando), a caixa de texto só escreve nota interna.
     effect(() => {
-      void this.store.selecionadoId();
+      void this.store.selecionadoId(); // só reage à troca de chamado
+      const c = untracked(() => this.store.selecionado());
+      this.modo.set(c && !untracked(() => this.meu(c)) ? 'nota' : 'mensagem');
       this.etiquetasAbertas.set(false);
       this.transferirAberto.set(false);
       this.resolverAberto.set(false);
@@ -136,6 +130,11 @@ export class ChatComponent {
 
   meu(c: Chamado): boolean {
     return c.atendenteId === this.store.eu.id && (c.status === 'em_atendimento' || c.status === 'aguardando_cliente');
+  }
+
+  /** Supervisor/gestor olhando um chamado em andamento que está com outra pessoa. */
+  supervisionando(c: Chamado): boolean {
+    return this.store.souSupervisor() && !this.meu(c) && (c.status === 'em_atendimento' || c.status === 'aguardando_cliente');
   }
 
   etiquetasDo(c: Chamado): Etiqueta[] {

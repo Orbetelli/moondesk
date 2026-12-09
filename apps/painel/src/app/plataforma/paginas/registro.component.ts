@@ -6,6 +6,7 @@ import { AdminStore } from '../estrutura/admin.store';
 /** /admin/registro — tudo o que a equipe MoonDesk fez, mais recente primeiro. */
 @Component({
   selector: 'md-admin-registro',
+  host: { class: 'md-pagina' },
   standalone: true,
   imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -7,6 +7,7 @@ type CampoNumero = 'diasTeste' | 'limitePadrao' | 'valorPadrao' | 'diaVencimento
 /** /admin/configuracoes — padrões da plataforma e modelos de cada segmento. Só o Dono. */
 @Component({
   selector: 'md-admin-configuracoes',
+  host: { class: 'md-pagina' },
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
