@@ -4,10 +4,12 @@ import { ChamadosStore } from '../../compartilhado/chamados.store';
 import { ROTULO_PAPEL } from '../../compartilhado/models';
 import { SomService } from '../../compartilhado/som.service';
 import { TemaService } from '../../compartilhado/tema.service';
+import { MeusAtalhosComponent } from './meus-atalhos.component';
 
 @Component({
   selector: 'md-perfil',
   standalone: true,
+  imports: [MeusAtalhosComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'md-pagina' },
   templateUrl: './perfil.component.html',
@@ -19,7 +21,7 @@ export class PerfilComponent {
   private readonly store = inject(ChamadosStore);
 
   readonly papel = computed(() => {
-    const p = this.auth.perfil()?.papel;
+    const p = this.auth.papel();
     return p ? ROTULO_PAPEL[p] : '';
   });
   readonly inicial = computed(() => (this.auth.perfil()?.nome ?? '?').trim().charAt(0).toUpperCase());

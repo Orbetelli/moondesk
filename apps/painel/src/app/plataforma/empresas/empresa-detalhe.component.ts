@@ -16,9 +16,11 @@ import {
   diasAte,
   emailValido,
   formatarCnpj,
+  reais,
   situacaoFatura,
 } from '../estrutura/admin.dados';
 import { AdminStore } from '../estrutura/admin.store';
+import { LISTA_PLANOS, PLANOS, Plano, PlanoId, RECURSOS_PRONTOS, ROTULO_RECURSO, Recurso } from '../../compartilhado/planos';
 
 type Aba = 'resumo' | 'dados' | 'atendentes' | 'frases' | 'financeiro' | 'relatorio' | 'historico';
 
@@ -42,6 +44,7 @@ type Edicao = Pick<Empresa, 'nomeFantasia' | 'razaoSocial' | 'cidade' | 'estado'
           <a class="ad-voltar" routerLink="/admin/empresas">← Empresas</a>
           <h1>{{ e.nomeFantasia }} <span>· {{ segmento(e) }}</span></h1>
           <span [class]="'ad-situacao ' + e.situacao">{{ rotulo[e.situacao] }}</span>
+          <span class="ad-plano-chip" [attr.data-plano]="planoDe(e).id">{{ planoDe(e).nome }}</span>
         </header>
 
         @if (e.situacao === 'suspensa') {
@@ -121,7 +124,8 @@ type Edicao = Pick<Empresa, 'nomeFantasia' | 'razaoSocial' | 'cidade' | 'estado'
               @if (e.testeAte) {
                 <dt>Teste até</dt><dd>{{ data(e.testeAte) }}</dd>
               }
-              <dt>Atendentes</dt>
+              <dt>Plano</dt><dd>{{ planoDe(e).nome }}</dd>
+              <dt>Acessos</dt>
               <dd>
                 <div class="ad-uso" [class.cheio]="e.atendentesAtivos >= e.limiteAtendentes">
                   <span class="ad-num">{{ e.atendentesAtivos }} de {{ e.limiteAtendentes }}</span>
@@ -134,7 +138,7 @@ type Edicao = Pick<Empresa, 'nomeFantasia' | 'razaoSocial' | 'cidade' | 'estado'
             @if (store.souDono()) {
             <div class="ad-linha-acao">
               <label class="ad-campo">
-                <span>Limite de atendentes</span>
+                <span>Acessos ({{ planoDe(e).limites.acessos }} do plano{{ extras(e) > 0 ? ' + ' + extras(e) + ' extra(s)' : '' }})</span>
                 <input type="number" min="1" max="500" [value]="e.limiteAtendentes" (input)="limite.set(numero($event))" />
               </label>
               <button type="button" class="md-btn pequeno" [disabled]="!limite() || limite() === e.limiteAtendentes" (click)="salvarLimite(e)">
@@ -175,6 +179,70 @@ type Edicao = Pick<Empresa, 'nomeFantasia' | 'razaoSocial' | 'cidade' | 'estado'
                 <button type="button" class="md-btn pequeno" [disabled]="!motivo().trim()" (click)="confirmar(e, acao)">Confirmar</button>
                 <button type="button" class="md-btn pequeno" (click)="acaoPendente.set(null)">Voltar</button>
               </div>
+            }
+          </section>
+
+          <section class="ad-cartao">
+            <h2>
+              Plano
+              <span class="md-espaco"></span>
+              <a class="md-btn pequeno" routerLink="/admin/planos">Ver os planos</a>
+            </h2>
+            <dl class="ad-dados">
+              <dt>Plano</dt><dd><span class="ad-plano-chip" [attr.data-plano]="planoDe(e).id">{{ planoDe(e).nome }}</span></dd>
+              <dt>Valor</dt>
+              <dd>
+                {{ reais(e.valorMensal) }}/mês
+                @if (e.valorMensal !== planoDe(e).precoSugerido) {
+                  <span class="md-suave">· sugerido {{ reais(planoDe(e).precoSugerido) }}</span>
+                }
+              </dd>
+              <dt>Suporte</dt><dd>{{ planoDe(e).suporte }}</dd>
+              @if ((e.recursosExtras ?? []).length) {
+                <dt>Avulsos</dt><dd>{{ nomesExtras(e) }}</dd>
+              }
+            </dl>
+
+            @if (store.souDono()) {
+              <div class="ad-linha-acao">
+                <label class="ad-campo">
+                  <span>Trocar para</span>
+                  <select (change)="escolherPlano(e, $event)">
+                    @for (p of planos; track p.id) {
+                      <option [value]="p.id" [selected]="p.id === (novoPlano() ?? planoDe(e).id)">{{ p.nome }} · {{ p.limites.acessos }} acessos · {{ reais(p.precoSugerido) }}</option>
+                    }
+                  </select>
+                </label>
+                <label class="ad-campo">
+                  <span>Valor mensal (R$)</span>
+                  <input type="number" min="0" step="0.01" [value]="novoValor() ?? e.valorMensal" (input)="novoValor.set(valor($event))" />
+                </label>
+                <button type="button" class="md-btn primario pequeno" [disabled]="!mudouPlano(e)" (click)="trocarPlano(e)">
+                  {{ (novoPlano() ?? planoDe(e).id) === planoDe(e).id ? 'Salvar valor' : 'Trocar plano' }}
+                </button>
+              </div>
+              @if (descendo(e)) {
+                <p class="ad-vazio">
+                  O {{ planoAlvo(e).nome }} tem menos recursos. O que a empresa já criou continua guardado; os recursos a mais ficam com cadeado.
+                </p>
+              }
+
+              <h2 style="margin-top: 6px">Avulsos <span class="md-suave">· recursos fora do plano</span></h2>
+              @if (foraDoPlano(e).length === 0) {
+                <p class="ad-vazio">O {{ planoDe(e).nome }} já inclui todos os recursos.</p>
+              } @else {
+                <div class="ad-avulsos">
+                  @for (r of foraDoPlano(e); track r) {
+                    <label class="ad-opcao-linha">
+                      <input type="checkbox" [checked]="(e.recursosExtras ?? []).includes(r)" (change)="store.alternarRecursoExtra(e.id, r)" />
+                      {{ rotuloRecurso[r] }}
+                      @if (!prontos.includes(r)) {
+                        <span class="md-suave">· em breve</span>
+                      }
+                    </label>
+                  }
+                </div>
+              }
             }
           </section>
 
@@ -279,6 +347,12 @@ export class EmpresaDetalheComponent {
   });
 
   readonly limite = signal(0);
+  readonly planos = LISTA_PLANOS;
+  readonly rotuloRecurso = ROTULO_RECURSO;
+  readonly prontos = RECURSOS_PRONTOS;
+  readonly reais = reais;
+  readonly novoPlano = signal<PlanoId | null>(null);
+  readonly novoValor = signal<number | null>(null);
   readonly obs = signal<string | null>(null);
   readonly acaoPendente = signal<Extract<Situacao, 'suspensa' | 'cancelada'> | null>(null);
   readonly motivo = signal('');
@@ -334,6 +408,58 @@ export class EmpresaDetalheComponent {
   numero(ev: Event): number {
     const n = Number((ev.target as HTMLInputElement).value);
     return Number.isFinite(n) ? Math.round(n) : 0;
+  }
+
+  planoDe(e: Empresa): Plano {
+    return PLANOS[e.plano ?? 'crescente'];
+  }
+
+  planoAlvo(e: Empresa): Plano {
+    return PLANOS[this.novoPlano() ?? this.planoDe(e).id];
+  }
+
+  extras(e: Empresa): number {
+    return Math.max(0, e.limiteAtendentes - this.planoDe(e).limites.acessos);
+  }
+
+  nomesExtras(e: Empresa): string {
+    return (e.recursosExtras ?? []).map((r) => ROTULO_RECURSO[r]).join(', ');
+  }
+
+  /** Recursos que o plano atual não tem (podem ser liberados avulsos). */
+  foraDoPlano(e: Empresa): Recurso[] {
+    const doPlano = this.planoDe(e).recursos;
+    return (Object.keys(ROTULO_RECURSO) as Recurso[]).filter((r) => !doPlano.includes(r));
+  }
+
+  descendo(e: Empresa): boolean {
+    return this.planoAlvo(e).ordem < this.planoDe(e).ordem;
+  }
+
+  mudouPlano(e: Empresa): boolean {
+    const plano = this.novoPlano() ?? this.planoDe(e).id;
+    const valor = this.novoValor() ?? e.valorMensal;
+    return valor >= 0 && (plano !== this.planoDe(e).id || valor !== e.valorMensal);
+  }
+
+  /** Ao escolher outro plano, o valor vem o sugerido do plano (pode ser ajustado). */
+  escolherPlano(e: Empresa, ev: Event): void {
+    const id = (ev.target as HTMLSelectElement).value as PlanoId;
+    this.novoPlano.set(id);
+    this.novoValor.set(id === this.planoDe(e).id ? e.valorMensal : PLANOS[id].precoSugerido);
+  }
+
+  valor(ev: Event): number {
+    const n = Number((ev.target as HTMLInputElement).value);
+    return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
+  }
+
+  trocarPlano(e: Empresa): void {
+    const ok = this.store.trocarPlano(e.id, this.novoPlano() ?? this.planoDe(e).id, this.novoValor() ?? e.valorMensal);
+    if (ok) {
+      this.novoPlano.set(null);
+      this.novoValor.set(null);
+    }
   }
 
   salvarLimite(e: Empresa): void {

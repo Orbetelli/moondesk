@@ -91,6 +91,12 @@ export class AuthService {
     return real && simulado && this.podeVerComo() ? simulado : real;
   });
   readonly pode = computed(() => permissoesDe(this.papel()));
+
+  /** Primeira tela depois do login: supervisor e gestor no Modo supervisor, atendente no Atendimento. */
+  paginaInicial(): string {
+    if (this.perfil()?.trocar_senha) return '/primeiro-acesso';
+    return this.pode().supervisor ? '/supervisor' : '/';
+  }
   private readonly pronto: Promise<void> = this.iniciar();
 
   /** Espera a sessão salva ser conferida na API (usado pelos guards). */

@@ -41,6 +41,9 @@
       E-mail (opcional)
       <input type="email" [value]="email()" (input)="email.set(valor($event))" placeholder="nome@empresa.com" />
     </label>
+    @if (tentou() && !emailOk()) {
+      <span class="md-erro">E-mail inválido. Confira ou deixe em branco.</span>
+    }
 
     <label class="md-campo">
       Empresa (opcional)

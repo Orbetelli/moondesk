@@ -1,6 +1,8 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { AuthService, PapelEmpresa } from './auth.service';
+import { ConfigStore } from './config.store';
+import { Recurso } from './planos';
 
 /** Painel: precisa estar logado e já ter trocado a senha inicial. */
 export const painelGuard: CanActivateFn = async () => {
@@ -59,3 +61,14 @@ export const plataformaDonoGuard: CanActivateFn = async () => {
   await auth.aguardar();
   return auth.perfil()?.plataforma === 'dono' ? true : router.createUrlTree(['/admin']);
 };
+
+/** Telas que dependem do plano. Ex.: canActivate: [planoGuard('supervisor')] — sem o recurso, volta para o Atendimento. */
+export function planoGuard(recurso: Recurso): CanActivateFn {
+  return async () => {
+    const config = inject(ConfigStore);
+    const router = inject(Router);
+    await inject(AuthService).aguardar();
+    await config.aguardarEmpresa();
+    return config.tem(recurso) ? true : router.createUrlTree(['/']);
+  };
+}

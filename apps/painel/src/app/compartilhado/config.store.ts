@@ -1,10 +1,32 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { AuthService } from './auth.service';
+import { ChaveLimite, PLANOS, PlanoId, ROTULO_LIMITE, Recurso, limiteDe, planoValido, temRecurso } from './planos';
 import { Atalho, Atendente, Contato, Cor, Etiqueta, HorarioDia, OrigemSla, Papel, PoliticaSla, Prioridade, Setor, SlaEspecial } from './models';
 
 function paraMinutos(hhmm: string): number {
   const [h, m] = hhmm.split(':').map(Number);
   return h * 60 + m;
+}
+
+/** Nome do limite no singular, para "até 1 setor". */
+const SINGULAR: Partial<Record<ChaveLimite, string>> = {
+  acessos: 'Acesso',
+  setores: 'Setor',
+  etiquetas: 'Etiqueta',
+  atalhosEmpresa: 'Atalho da empresa',
+  contatos: 'Contato salvo',
+};
+
+/** Promessa que alguém libera depois (marca se já foi liberada). */
+function novaEspera(): { promessa: Promise<void>; liberar: () => void; pronta: boolean } {
+  const espera = { pronta: false, liberar: () => undefined as void, promessa: Promise.resolve() };
+  espera.promessa = new Promise<void>((ok) => {
+    espera.liberar = () => {
+      espera.pronta = true;
+      ok();
+    };
+  });
+  return espera;
 }
 
 export function novoId(): string {
@@ -23,15 +45,67 @@ export class ConfigStore {
   readonly empresa = signal('');
 
   /**
-   * Contrato da empresa com a MoonDesk. Por enquanto um exemplo;
-   * quando ligarmos na API, vem da tabela `contratos` (só leitura para a empresa).
+   * Contrato da empresa com a MoonDesk: vem da tabela `contratos` (GET /empresa, só leitura).
+   * Sem a migration 003 na API, fica no Lua Cheia (nada travado).
    */
-  readonly contrato = signal<{ situacao: 'teste' | 'ativa' | 'suspensa'; limite: number; desde: Date; testeAte: Date | null }>({
+  readonly contrato = signal<{
+    situacao: 'teste' | 'ativa' | 'suspensa';
+    limite: number;
+    desde: Date;
+    testeAte: Date | null;
+    plano: PlanoId;
+    recursosExtras: Recurso[];
+  }>({
     situacao: 'ativa',
-    limite: 10,
+    limite: PLANOS.cheia.limites.acessos,
     desde: new Date(),
     testeAte: null,
+    plano: 'cheia',
+    recursosExtras: [],
   });
+
+  /** O plano do contrato (nome, limites e recursos). */
+  readonly plano = computed(() => PLANOS[this.contrato().plano]);
+
+  /** O plano (ou um avulso do contrato) libera este recurso? */
+  tem(r: Recurso): boolean {
+    const c = this.contrato();
+    return temRecurso({ plano: c.plano, recursosExtras: c.recursosExtras, limiteAcessos: c.limite }, r);
+  }
+
+  /** Limite do plano (null = sem limite). Acessos = o do contrato, com os extras. */
+  limite(chave: ChaveLimite): number | null {
+    const c = this.contrato();
+    return limiteDe({ plano: c.plano, recursosExtras: c.recursosExtras, limiteAcessos: c.limite }, chave);
+  }
+
+  /** Já usou tudo o que o plano permite? */
+  cheio(chave: ChaveLimite, usado: number): boolean {
+    const l = this.limite(chave);
+    return l !== null && usado >= l;
+  }
+
+  /** "O Lua Minguante permite até 10 etiquetas. Para mais, troque de plano." */
+  textoLimite(chave: ChaveLimite): string {
+    const l = this.limite(chave);
+    const nome = l === 1 ? (SINGULAR[chave] ?? ROTULO_LIMITE[chave]) : ROTULO_LIMITE[chave];
+    return `O ${this.plano().nome} permite até ${l} ${nome.toLowerCase()}. Para mais, fale com a MoonDesk sobre trocar de plano.`;
+  }
+
+  /** Quanto de cada limite a empresa usa (o que fica neste store). */
+  readonly uso = computed(() => ({
+    setores: this.setores().length,
+    etiquetas: this.etiquetas().length,
+    atalhosEmpresa: this.atalhos().filter((a) => a.escopo !== 'pessoal').length,
+  }));
+
+  /** Primeira carga da empresa e do contrato depois do login (os guards esperam por ela). */
+  private carga = novaEspera();
+
+  /** Espera a empresa e o contrato chegarem da API (usado pelos guards). */
+  aguardarEmpresa(): Promise<void> {
+    return this.carga.promessa;
+  }
 
   /** Acesso do suporte MoonDesk ao painel da empresa: só com autorização do gestor, por tempo limitado. */
   readonly suporte = signal<{ ate: Date | null; historico: { em: Date; texto: string }[] }>({ ate: null, historico: [] });
@@ -76,11 +150,15 @@ export class ConfigStore {
     effect(() => {
       const perfil = this.auth.perfil();
       if (perfil) {
-        void this.carregarEmpresa(perfil.id);
+        // Uma espera por usuário: a do login, ou uma nova se trocou de usuário
+        if (this.carga.pronta) this.carga = novaEspera();
+        const espera = this.carga;
+        void this.carregarEmpresa(perfil.id).finally(() => espera.liberar());
       } else {
         // Saiu: não deixa a equipe e o nome da empresa para o próximo usuário
         this.empresa.set('');
         this.equipe.set([]);
+        this.contrato.update((c) => ({ ...c, plano: 'cheia', recursosExtras: [], limite: PLANOS.cheia.limites.acessos }));
       }
     });
   }
@@ -90,8 +168,26 @@ export class ConfigStore {
       const r = await this.auth.chamar<{
         nome: string;
         equipe: { id: string; nome: string; email: string; papel: Papel; online: boolean; setores: string[] }[];
+        contrato?: {
+          plano: string;
+          recursosExtras: string[];
+          limiteAtendentes: number;
+          situacao: string;
+          testeAte: string | null;
+        } | null;
       }>('GET', '/empresa');
       if (r.nome) this.empresa.set(r.nome);
+      if (r.contrato && planoValido(r.contrato.plano)) {
+        const c = r.contrato;
+        this.contrato.update((atual) => ({
+          ...atual,
+          plano: c.plano as PlanoId,
+          recursosExtras: c.recursosExtras as Recurso[],
+          limite: c.limiteAtendentes,
+          situacao: c.situacao === 'teste' || c.situacao === 'suspensa' ? c.situacao : 'ativa',
+          testeAte: c.testeAte ? new Date(c.testeAte + 'T12:00:00') : null,
+        }));
+      }
       this.equipe.set(
         r.equipe.map((m) => ({
           id: m.id,
@@ -225,7 +321,8 @@ export class ConfigStore {
    * null = usa o SLA normal da prioridade.
    */
   slaDoContato(contato: Contato): OrigemSla | null {
-    if (contato.slaEspecial) return { ...contato.slaEspecial, origem: 'contato', rotulo: 'Cliente' };
+    if (contato.slaEspecial && this.tem('slaCliente')) return { ...contato.slaEspecial, origem: 'contato', rotulo: 'Cliente' };
+    if (!this.tem('slaEtiqueta')) return null;
     const comSla = (contato.etiquetas ?? [])
       .map((id) => this.etiqueta(id))
       .filter((e): e is Etiqueta & { sla: SlaEspecial } => !!e?.sla)
@@ -250,10 +347,15 @@ export class ConfigStore {
     return this.atalhos().filter((a) => a.escopo !== 'pessoal' || (!!meuId && a.dono === meuId));
   });
 
-  salvarAtalho(a: Atalho): void {
+  /** Devolve a mensagem de erro, ou null quando salvou. Atalhos "Só eu" não contam no limite do plano. */
+  salvarAtalho(a: Atalho): string | null {
     // "Só eu" fica com o dono = quem salvou; nos outros escopos não há dono
     a = a.escopo === 'pessoal' ? { ...a, dono: a.dono ?? this.auth.perfil()?.id } : { ...a, dono: undefined };
+    const antes = this.atalhos().find((x) => x.id === a.id);
+    const passaAContar = a.escopo !== 'pessoal' && (!antes || antes.escopo === 'pessoal');
+    if (passaAContar && this.cheio('atalhosEmpresa', this.uso().atalhosEmpresa)) return this.textoLimite('atalhosEmpresa');
     this.atalhos.update((l) => (l.some((x) => x.id === a.id) ? l.map((x) => (x.id === a.id ? a : x)) : [...l, a]));
+    return null;
   }
 
   removerAtalho(id: string): void {
@@ -273,9 +375,13 @@ export class ConfigStore {
 
   // ------------------------------------------------- setores e etiquetas
 
-  adicionarSetor(nome: string, cor: Cor): void {
-    if (!nome.trim() || this.setores().some((s) => s.nome.toLowerCase() === nome.trim().toLowerCase())) return;
+  /** Devolve a mensagem de erro, ou null quando adicionou. */
+  adicionarSetor(nome: string, cor: Cor): string | null {
+    if (!nome.trim()) return 'Informe o nome do setor.';
+    if (this.setores().some((s) => s.nome.toLowerCase() === nome.trim().toLowerCase())) return 'Já existe um setor com esse nome.';
+    if (this.cheio('setores', this.setores().length)) return this.textoLimite('setores');
     this.setores.update((l) => [...l, { id: novoId(), nome: nome.trim(), cor }]);
+    return null;
   }
 
   renomearSetor(id: string, nome: string): void {
@@ -291,9 +397,13 @@ export class ConfigStore {
     this.equipe.update((l) => l.map((a) => ({ ...a, setores: a.setores.filter((s) => s !== nome) })));
   }
 
-  adicionarEtiqueta(nome: string, cor: Cor): void {
-    if (!nome.trim() || this.etiquetas().some((e) => e.nome.toLowerCase() === nome.trim().toLowerCase())) return;
+  /** Devolve a mensagem de erro, ou null quando adicionou. */
+  adicionarEtiqueta(nome: string, cor: Cor): string | null {
+    if (!nome.trim()) return 'Informe o nome da etiqueta.';
+    if (this.etiquetas().some((e) => e.nome.toLowerCase() === nome.trim().toLowerCase())) return 'Já existe uma etiqueta com esse nome.';
+    if (this.cheio('etiquetas', this.etiquetas().length)) return this.textoLimite('etiquetas');
     this.etiquetas.update((l) => [...l, { id: novoId(), nome: nome.trim(), cor }]);
+    return null;
   }
 
   removerEtiqueta(id: string): void {
@@ -309,6 +419,7 @@ export class ConfigStore {
   /** Retorna false quando o limite do contrato já foi atingido. */
   convidar(nome: string, email: string, papel: Papel, setores: string[]): boolean {
     if (this.limiteAtingido()) return false;
+    if (papel === 'supervisor' && !this.tem('supervisor')) return false;
     this.equipe.update((l) => [
       ...l,
       { id: novoId(), nome: nome.trim(), email: email.trim(), papel, setores, ativo: true, online: false, convitePendente: true },
@@ -318,7 +429,8 @@ export class ConfigStore {
 
   autorizarSuporte(horas: number, por: string): void {
     const ate = new Date(Date.now() + horas * 3_600_000);
-    const quando = horas >= 24 ? `${horas / 24} dia(s)` : `${horas} hora(s)`;
+    const dias = horas / 24;
+    const quando = horas >= 24 ? `${dias} ${dias === 1 ? 'dia' : 'dias'}` : `${horas} ${horas === 1 ? 'hora' : 'horas'}`;
     this.suporte.update((s) => ({
       ate,
       historico: [{ em: new Date(), texto: `${por} autorizou o suporte MoonDesk por ${quando}` }, ...s.historico],

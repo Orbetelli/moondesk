@@ -58,6 +58,12 @@ export class ChamadosStore {
     return { id: p?.id ?? '', nome: p?.nome.split(' ')[0] ?? 'Você' };
   }
 
+  /** Nome de quem está logado como aparece na equipe (o mesmo usado em transferências e no supervisor). */
+  private get euNomeEquipe(): string {
+    const p = this.auth.perfil();
+    return this.config.equipe().find((a) => a.id === p?.id)?.nome ?? p?.nome ?? 'Você';
+  }
+
   readonly agora = signal(Date.now());
   readonly chamados = signal<Chamado[]>([]);
   readonly contatos = signal<Contato[]>(contatosUnicos(this.chamados()));
@@ -125,6 +131,26 @@ export class ChamadosStore {
 
   readonly selecionado = computed(() => this.chamados().find((c) => c.id === this.selecionadoId()) ?? null);
 
+  /** Resumo para a área central quando nenhum chamado está aberto. */
+  readonly resumo = computed(() => {
+    const agora = this.agora();
+    const meus = this.meus();
+    const aguardando = meus.filter((c) => c.status === 'aguardando_cliente').length;
+    const proximo = this.fila()[0] ?? null;
+    const urgentes = [...meus, ...this.fila()].filter((c) => {
+      const f = calcularSla(c, agora).fase;
+      return f === 'crescente' || f === 'nova';
+    }).length;
+    return {
+      meus: meus.length - aguardando,
+      aguardando,
+      fila: this.fila().length,
+      urgentes,
+      proximo,
+      proximoSla: proximo ? calcularSla(proximo, agora) : null,
+    };
+  });
+
   readonly indicadores = computed(() => {
     const agora = this.agora();
     const ativos = this.ativos();
@@ -149,6 +175,13 @@ export class ChamadosStore {
         if (anterior !== undefined && anterior !== atual) this.limpar();
         anterior = atual;
       });
+    });
+
+    // Mudou o SLA de uma etiqueta ou a política de SLA: vale para os chamados abertos
+    effect(() => {
+      this.config.etiquetas();
+      this.config.politicas();
+      untracked(() => this.recalcularAbertos());
     });
   }
 
@@ -176,7 +209,7 @@ export class ChamadosStore {
       const notas = deOutro
         ? [...c.notas, { id: novoId(), autorNome: this.eu.nome, texto: `Assumiu o chamado (estava com ${c.atendenteNome}).`, criadaEm: new Date() }]
         : c.notas;
-      return { ...c, status: 'em_atendimento', atendenteId: this.eu.id, atendenteNome: this.eu.nome, notas };
+      return { ...c, status: 'em_atendimento', atendenteId: this.eu.id, atendenteNome: this.euNomeEquipe, notas };
     });
     this.aba.set('meus');
     this.selecionar(id);
@@ -236,7 +269,7 @@ export class ChamadosStore {
       fechamento: { motivo, comentario: comentario.trim() || undefined, em: new Date(), porNome: this.eu.nome },
     }));
     this.selecionadoId.set(this.meus()[0]?.id ?? id);
-    this.avisar('Chamado resolvido. A pesquisa de satisfação foi enviada ao cliente.');
+    this.avisar('Chamado resolvido.');
   }
 
   // ------------------------------------------------ agendadas e lembretes
@@ -325,39 +358,78 @@ export class ChamadosStore {
 
   /** Muda a prioridade e recalcula o prazo. Com SLA especial, vale o mais apertado dos dois. */
   definirPrioridade(id: string, prioridade: Prioridade): void {
-    const politica = this.config.politicaDe(prioridade);
-    this.atualizar(id, (c) => {
-      const minutos = Math.min(politica.resolucaoMin, c.slaEspecial?.resolucaoMin ?? Infinity);
-      return { ...c, prioridade, prazoResolucao: new Date(c.slaInicio.getTime() + minutos * MIN) };
+    this.atualizar(id, (c) => this.comPrazo({ ...c, prioridade }));
+  }
+
+  /**
+   * SLA especial de um chamado: o do próprio contato vale mais; senão, o mais
+   * apertado entre as etiquetas do contato e as etiquetas do chamado.
+   */
+  private slaDoChamado(contato: Contato, etiquetasChamado: string[]): OrigemSla | null {
+    const doContato = this.config.slaDoContato(contato);
+    if (doContato?.origem === 'contato') return doContato;
+    const candidatos: OrigemSla[] = doContato ? [doContato] : [];
+    for (const id of this.config.tem('slaEtiqueta') ? etiquetasChamado : []) {
+      const e = this.config.etiqueta(id);
+      if (e?.sla) candidatos.push({ ...e.sla, origem: 'etiqueta', rotulo: e.nome });
+    }
+    candidatos.sort((a, b) => a.resolucaoMin - b.resolucaoMin);
+    return candidatos[0] ?? null;
+  }
+
+  /** Recalcula SLA especial e prazo de um chamado aberto (prioridade, contato e etiquetas atuais). */
+  private comPrazo(c: Chamado): Chamado {
+    if (c.status === 'resolvido') return c;
+    const especial = this.slaDoChamado(c.contato, c.etiquetas);
+    const minutos = Math.min(this.config.politicaDe(c.prioridade).resolucaoMin, especial?.resolucaoMin ?? Infinity);
+    const prazo = new Date(c.slaInicio.getTime() + minutos * MIN);
+    const igual = prazo.getTime() === c.prazoResolucao.getTime() && JSON.stringify(especial) === JSON.stringify(c.slaEspecial ?? null);
+    return igual ? c : { ...c, slaEspecial: especial, prazoResolucao: prazo };
+  }
+
+  /** Recalcula todos os chamados abertos (ex.: mudou o SLA de uma etiqueta ou a política). */
+  private recalcularAbertos(): void {
+    this.chamados.update((l) => {
+      const nova = l.map((c) => this.comPrazo(c));
+      return nova.some((c, i) => c !== l[i]) ? nova : l;
     });
   }
 
-  /** Prazo de um chamado novo: SLA especial do cliente/etiqueta, ou o da prioridade. */
+  /** Prazo de um chamado novo: o mais apertado entre a prioridade e o SLA especial do cliente/etiqueta. */
   private prazoInicial(contato: Contato, prioridade: Prioridade): { minutos: number; slaEspecial: OrigemSla | null } {
-    const especial = this.config.slaDoContato(contato);
-    const minutos = especial?.resolucaoMin ?? this.config.politicaDe(prioridade).resolucaoMin;
+    const especial = this.slaDoChamado(contato, []);
+    const minutos = Math.min(this.config.politicaDe(prioridade).resolucaoMin, especial?.resolucaoMin ?? Infinity);
     return { minutos, slaEspecial: especial };
   }
 
   alternarEtiqueta(id: string, etiquetaId: string): void {
-    this.atualizar(id, (c) => ({
-      ...c,
-      etiquetas: c.etiquetas.includes(etiquetaId) ? c.etiquetas.filter((e) => e !== etiquetaId) : [...c.etiquetas, etiquetaId],
-    }));
+    this.atualizar(id, (c) =>
+      this.comPrazo({
+        ...c,
+        etiquetas: c.etiquetas.includes(etiquetaId) ? c.etiquetas.filter((e) => e !== etiquetaId) : [...c.etiquetas, etiquetaId],
+      }),
+    );
   }
 
   // ----------------------------------------------------------- contatos
 
-  adicionarContato(dados: Omit<Contato, 'id'>, iniciarConversa: boolean): void {
+  /** false = o plano não deixa salvar mais contatos (o aviso explica). */
+  adicionarContato(dados: Omit<Contato, 'id'>, iniciarConversa: boolean): boolean {
+    if (this.config.cheio('contatos', this.contatos().length)) {
+      this.avisar(this.config.textoLimite('contatos'));
+      return false;
+    }
     const contato: Contato = { id: novoId(), criadoEm: new Date(), etiquetas: [], ...dados };
     this.contatos.update((l) => [contato, ...l]);
     if (iniciarConversa) this.iniciarConversa(contato.id);
     else this.avisar(`${contato.nome} foi adicionado aos contatos.`);
+    return true;
   }
 
   atualizarContato(contato: Contato): void {
     this.contatos.update((l) => l.map((c) => (c.id === contato.id ? contato : c)));
-    this.chamados.update((l) => l.map((c) => (c.contato.id === contato.id ? { ...c, contato } : c)));
+    // O SLA especial do contato (ou das etiquetas dele) vale também para o chamado que já está aberto
+    this.chamados.update((l) => l.map((c) => (c.contato.id === contato.id ? this.comPrazo({ ...c, contato }) : c)));
     this.avisar('Contato atualizado.');
   }
 
@@ -381,7 +453,7 @@ export class ChamadosStore {
       etiquetas: [],
       status: 'em_atendimento',
       atendenteId: this.eu.id,
-      atendenteNome: this.eu.nome,
+      atendenteNome: this.euNomeEquipe,
       slaInicio: new Date(),
       prazoResolucao: minutosDepois(prazo.minutos),
       slaEspecial: prazo.slaEspecial,

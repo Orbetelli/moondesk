@@ -85,6 +85,22 @@ import { AdminStore } from '../estrutura/admin.store';
         </section>
 
         <section class="ad-cartao">
+          <h2>Por plano <span class="md-espaco"></span><a class="md-btn pequeno" routerLink="/admin/planos">Ver os planos</a></h2>
+          <ul class="ad-lista">
+            @for (p of store.indicadores().porPlano; track p.plano.id) {
+              <li>
+                <span class="ad-plano-chip" [attr.data-plano]="p.plano.id">{{ p.plano.nome }}</span>
+                <span class="md-espaco"></span>
+                <span class="ad-num">{{ p.empresas }} {{ p.empresas === 1 ? 'empresa' : 'empresas' }}</span>
+                @if (store.souDono()) {
+                  <span class="ad-num md-suave">· {{ reaisPlano(p.faturamento) }}/mês</span>
+                }
+              </li>
+            }
+          </ul>
+        </section>
+
+        <section class="ad-cartao">
           <h2>Por segmento</h2>
           <ul class="ad-lista">
             @for (s of porSegmento(); track s.rotulo) {
@@ -118,6 +134,10 @@ import { AdminStore } from '../estrutura/admin.store';
   `,
 })
 export class VisaoGeralComponent {
+  reaisPlano(v: number): string {
+    return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  }
+
   readonly store = inject(AdminStore);
   private readonly auth = inject(AuthService);
 

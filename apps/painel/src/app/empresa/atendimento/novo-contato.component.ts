@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, HostListener, computed, inject, output, signal } from '@angular/core';
 import { ChamadosStore } from '../../compartilhado/chamados.store';
+import { emailValido } from '../../compartilhado/validacao';
 
 @Component({
   selector: 'md-novo-contato',
@@ -26,7 +27,8 @@ export class NovoContatoComponent {
   });
 
   readonly nomeValido = computed(() => this.nome().trim().length >= 2);
-  readonly valido = computed(() => this.nomeValido() && this.telefoneE164() !== null);
+  readonly emailOk = computed(() => emailValido(this.email()));
+  readonly valido = computed(() => this.nomeValido() && this.telefoneE164() !== null && this.emailOk());
 
   @HostListener('document:keydown.escape')
   aoEsc(): void {
@@ -46,7 +48,7 @@ export class NovoContatoComponent {
     const telefone = this.telefoneE164();
     if (!this.valido() || !telefone) return;
 
-    this.store.adicionarContato(
+    const salvou = this.store.adicionarContato(
       {
         nome: this.nome().trim(),
         telefone,
@@ -55,6 +57,6 @@ export class NovoContatoComponent {
       },
       this.iniciar(),
     );
-    this.fechar.emit();
+    if (salvou) this.fechar.emit();
   }
 }

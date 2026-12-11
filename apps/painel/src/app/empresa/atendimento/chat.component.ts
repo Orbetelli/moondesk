@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, ViewChild, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, HostListener, ViewChild, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ChamadosStore, dataCurta } from '../../compartilhado/chamados.store';
 import { ConfigStore } from '../../compartilhado/config.store';
 import { Anexo, Atalho, Chamado, Etiqueta, Prioridade, ROTULO_PRIORIDADE } from '../../compartilhado/models';
@@ -58,6 +58,20 @@ export class ChatComponent {
   readonly texto = signal('');
   readonly modo = signal<'mensagem' | 'nota'>('mensagem');
   readonly etiquetasAbertas = signal(false);
+  @ViewChild('ancoraEtiquetas') private ancoraEtiquetas?: ElementRef<HTMLElement>;
+
+  /** Fecha o menu de etiquetas ao clicar fora dele ou apertar Esc. */
+  @HostListener('document:click', ['$event'])
+  aoClicarFora(e: MouseEvent): void {
+    if (!this.etiquetasAbertas()) return;
+    const ancora = this.ancoraEtiquetas?.nativeElement;
+    if (ancora && !e.composedPath().includes(ancora)) this.etiquetasAbertas.set(false);
+  }
+
+  @HostListener('document:keydown.escape')
+  aoEsc(): void {
+    this.etiquetasAbertas.set(false);
+  }
   readonly transferirAberto = signal(false);
   readonly anexo = signal<Anexo | null>(null);
   readonly resolverAberto = signal(false);
@@ -102,17 +116,28 @@ export class ChatComponent {
       });
     });
 
-    // Fecha os menus ao trocar de chamado. Em chamado de outra pessoa
-    // (supervisor acompanhando), a caixa de texto só escreve nota interna.
+    // Fecha os menus ao trocar de chamado. Só começa em nota interna quando
+    // o supervisor está acompanhando o chamado de outra pessoa. Chamado da
+    // fila (ainda sem dono) começa em mensagem, para a 1ª resposta ir ao cliente.
     effect(() => {
       void this.store.selecionadoId(); // só reage à troca de chamado
       const c = untracked(() => this.store.selecionado());
-      this.modo.set(c && !untracked(() => this.meu(c)) ? 'nota' : 'mensagem');
+      this.modo.set(c && untracked(() => this.supervisionando(c)) ? 'nota' : 'mensagem');
       this.etiquetasAbertas.set(false);
       this.transferirAberto.set(false);
       this.resolverAberto.set(false);
       this.lembreteAberto.set(false);
       this.agendarAberto.set(false);
+    });
+
+    // Quando o chamado aberto passa a ser meu (assumi da fila, ou o
+    // supervisor assumiu), a caixa volta para mensagem ao cliente.
+    let anterior: { id: string | null; meu: boolean } = { id: null, meu: false };
+    effect(() => {
+      const c = this.store.selecionado();
+      const agora = { id: c?.id ?? null, meu: !!c && this.meu(c) };
+      if (agora.id === anterior.id && agora.meu && !anterior.meu) this.modo.set('mensagem');
+      anterior = agora;
     });
   }
 

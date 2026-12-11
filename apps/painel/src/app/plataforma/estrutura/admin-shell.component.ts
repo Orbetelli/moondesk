@@ -40,6 +40,11 @@ import { AdminStore } from './admin.store';
             <path d="M3 21h18M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M15 9h4a2 2 0 0 1 2 2v10M9 7h2M9 11h2M9 15h2"></path>
           </svg>
         </a>
+        <a class="md-nav-btn" routerLink="/admin/planos" routerLinkActive="ativo" aria-label="Planos" title="Planos">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"></path>
+          </svg>
+        </a>
         @if (store.souDono()) {
         <a class="md-nav-btn" routerLink="/admin/financeiro" routerLinkActive="ativo" aria-label="Financeiro" title="Financeiro">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -493,6 +498,70 @@ import { AdminStore } from './admin.store';
         font-weight: 600;
       }
 
+      .ad-planos {
+        grid-column: span 6;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+        gap: 8px;
+      }
+      .ad-planos button {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+        padding: 12px 14px;
+        border: 1px solid var(--md-borda);
+        border-radius: 10px;
+        background: transparent;
+        color: var(--md-texto);
+        text-align: left;
+        cursor: pointer;
+      }
+      .ad-planos button:hover {
+        background: var(--md-elevado);
+      }
+      .ad-planos button[aria-pressed='true'] {
+        border-color: var(--md-destaque);
+        background: var(--md-elevado);
+        box-shadow: inset 0 0 0 1px var(--md-destaque);
+      }
+      .ad-planos strong {
+        font-size: 14px;
+      }
+      .ad-planos span {
+        font-size: 13px;
+      }
+      .ad-planos small {
+        font-size: 12px;
+        color: var(--md-texto-suave, inherit);
+        opacity: 0.8;
+      }
+      .ad-avulsos {
+        display: grid;
+        gap: 6px;
+      }
+      .ad-plano-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        border: 1px solid var(--md-borda);
+        font-size: 12px;
+        white-space: nowrap;
+      }
+      .ad-plano-chip::before {
+        content: '';
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--md-destaque);
+        opacity: var(--lua, 1);
+      }
+      .ad-plano-chip[data-plano='minguante'] { --lua: 0.35; }
+      .ad-plano-chip[data-plano='nova'] { --lua: 0.55; }
+      .ad-plano-chip[data-plano='crescente'] { --lua: 0.8; }
+      .ad-plano-chip[data-plano='cheia'] { --lua: 1; }
       .ad-modelo {
         grid-column: span 6;
         border: 1px dashed var(--md-borda);

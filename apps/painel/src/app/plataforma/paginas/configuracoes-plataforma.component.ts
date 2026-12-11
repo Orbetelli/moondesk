@@ -1,3 +1,4 @@
+import { LISTA_PLANOS, planoValido } from '../../compartilhado/planos';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ConfigPlataforma, LISTA_SEGMENTOS, Segmento } from '../estrutura/admin.dados';
 import { AdminStore } from '../estrutura/admin.store';
@@ -33,12 +34,13 @@ type CampoNumero = 'diasTeste' | 'limitePadrao' | 'valorPadrao' | 'diaVencimento
               <input type="number" min="1" max="90" [value]="c().diasTeste" (input)="numero('diasTeste', $event)" />
             </label>
             <label class="ad-campo">
-              <span>Limite de acessos padrão</span>
-              <input type="number" min="1" max="500" [value]="c().limitePadrao" (input)="numero('limitePadrao', $event)" />
-            </label>
-            <label class="ad-campo">
-              <span>Valor mensal padrão (R$)</span>
-              <input type="number" min="0" step="0.01" [value]="c().valorPadrao" (input)="numero('valorPadrao', $event)" />
+              <span>Plano do teste grátis</span>
+              <select (change)="escolherPlanoTeste($event)">
+                @for (p of planos; track p.id) {
+                  <option [value]="p.id" [selected]="p.id === c().planoTeste">{{ p.nome }}</option>
+                }
+              </select>
+              <small>Já vem escolhido na Nova empresa; acessos e valor vêm do plano.</small>
             </label>
             <label class="ad-campo">
               <span>Dia de vencimento padrão</span>
@@ -161,6 +163,13 @@ export class ConfiguracoesPlataformaComponent {
     if (!(c.alertaConviteDias >= 1 && c.alertaConviteDias <= 30)) return 'Aviso de convite: entre 1 e 30 dias.';
     return null;
   });
+
+  readonly planos = LISTA_PLANOS;
+
+  escolherPlanoTeste(ev: Event): void {
+    const v = (ev.target as HTMLSelectElement).value;
+    if (planoValido(v)) this.c.update((c) => ({ ...c, planoTeste: v }));
+  }
 
   numero(campo: CampoNumero, ev: Event): void {
     const n = Number((ev.target as HTMLInputElement).value);

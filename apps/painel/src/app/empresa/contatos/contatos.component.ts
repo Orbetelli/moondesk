@@ -5,7 +5,9 @@ import { ChamadosStore } from '../../compartilhado/chamados.store';
 import { ConfigStore } from '../../compartilhado/config.store';
 import { Chamado, Contato, Etiqueta, SlaEspecial } from '../../compartilhado/models';
 import { duracaoMin } from '../../compartilhado/sla';
+import { emailValido } from '../../compartilhado/validacao';
 import { NovoContatoComponent } from '../atendimento/novo-contato.component';
+import { CadeadoComponent } from '../../compartilhado/componentes/cadeado.component';
 
 const ROTULO_STATUS: Record<Chamado['status'], string> = {
   fila: 'Na fila',
@@ -17,7 +19,7 @@ const ROTULO_STATUS: Record<Chamado['status'], string> = {
 @Component({
   selector: 'md-contatos',
   standalone: true,
-  imports: [NovoContatoComponent],
+  imports: [NovoContatoComponent, CadeadoComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'md-pagina' },
   templateUrl: './contatos.component.html',
@@ -114,9 +116,13 @@ export class ContatosComponent {
     void this.router.navigateByUrl('/');
   }
 
+  emailOk(email: string | undefined): boolean {
+    return emailValido(email);
+  }
+
   salvar(): void {
     const r = this.rascunho();
-    if (!r || r.nome.trim().length < 2) return;
+    if (!r || r.nome.trim().length < 2 || !emailValido(r.email)) return;
     this.store.atualizarContato({
       ...r,
       nome: r.nome.trim(),

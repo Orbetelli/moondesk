@@ -45,7 +45,7 @@ export class PrimeiroAcessoComponent {
       this.erro.set(falha);
       return;
     }
-    await this.router.navigateByUrl('/');
+    await this.router.navigateByUrl(this.auth.paginaInicial());
   }
 
   async sair(): Promise<void> {

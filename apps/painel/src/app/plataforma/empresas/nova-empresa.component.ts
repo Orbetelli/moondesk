@@ -17,6 +17,7 @@ import {
   soDigitos,
 } from '../estrutura/admin.dados';
 import { AdminStore } from '../estrutura/admin.store';
+import { LISTA_PLANOS, PLANOS, Plano, PlanoId } from '../../compartilhado/planos';
 
 interface Formulario {
   pais: string;
@@ -33,6 +34,7 @@ interface Formulario {
   respNome: string;
   respEmail: string;
   respTelefone: string;
+  plano: PlanoId;
   limiteAtendentes: number;
   valorMensal: number;
   diaVencimento: number;
@@ -226,10 +228,30 @@ const PASSOS = ['Identificação', 'Localização', 'Responsável', 'Contrato', 
         }
         @case (3) {
           <div class="ad-form">
+            <p class="ad-secao">Plano</p>
+            <div class="ad-planos" role="group" aria-label="Plano">
+              @for (p of planos; track p.id) {
+                <button type="button" [attr.aria-pressed]="f().plano === p.id" (click)="escolherPlano(p)">
+                  <strong>{{ p.nome }}</strong>
+                  <span>{{ p.limites.acessos }} acessos · {{ reais(p.precoSugerido) }}/mês</span>
+                  <small>{{ p.publico }}</small>
+                </button>
+              }
+            </div>
+            <p class="ad-c6 md-suave" style="margin: 0">
+              O plano define o que a empresa pode usar e os limites. Acessos e valor vêm do plano e podem ser ajustados
+              (acesso extra ou desconto).
+            </p>
             <label class="ad-campo ad-c2" [class.erro]="mostrar('limiteAtendentes')">
-              <span>Limite de atendentes</span>
+              <span>Acessos</span>
               <input type="number" min="1" max="500" [value]="f().limiteAtendentes" (input)="definirNumero('limiteAtendentes', $event)" />
-              <small>{{ mostrar('limiteAtendentes') ? erros()['limiteAtendentes'] : 'Contando gestor e supervisores' }}</small>
+              <small>{{
+                mostrar('limiteAtendentes')
+                  ? erros()['limiteAtendentes']
+                  : extras() > 0
+                    ? planoEscolhido().limites.acessos + ' do plano + ' + extras() + ' extra(s)'
+                    : 'Contando gestor e supervisores'
+              }}</small>
             </label>
             <label class="ad-campo ad-c2" [class.erro]="mostrar('valorMensal')">
               <span>Valor mensal (R$)</span>
@@ -280,7 +302,8 @@ const PASSOS = ['Identificação', 'Localização', 'Responsável', 'Contrato', 
                 @if (f().respTelefone) {
                   <dt>Telefone</dt><dd>{{ f().respTelefone }}</dd>
                 }
-                <dt>Atendentes</dt><dd>até {{ f().limiteAtendentes }}</dd>
+                <dt>Plano</dt><dd>{{ planoEscolhido().nome }}</dd>
+                <dt>Acessos</dt><dd>até {{ f().limiteAtendentes }}</dd>
                 <dt>Cobrança</dt><dd>{{ f().valorMensal > 0 ? reais(f().valorMensal) + ' todo dia ' + f().diaVencimento : 'a definir' }}</dd>
                 <dt>Início</dt><dd>{{ f().comecarEmTeste ? config().diasTeste + ' dias de teste grátis' : 'Contrato ativo' }}</dd>
               </dl>
@@ -315,6 +338,7 @@ export class NovaEmpresaComponent {
   readonly paises = PAISES;
   readonly ufs = UFS;
   readonly segmentos = LISTA_SEGMENTOS;
+  readonly planos = LISTA_PLANOS;
 
   readonly passo = signal(0);
   readonly tentou = signal(false);
@@ -354,12 +378,21 @@ export class NovaEmpresaComponent {
     respNome: '',
     respEmail: '',
     respTelefone: '',
-    limiteAtendentes: this.store.config().limitePadrao,
-    valorMensal: this.store.config().valorPadrao,
+    plano: this.store.config().planoTeste,
+    limiteAtendentes: PLANOS[this.store.config().planoTeste].limites.acessos,
+    valorMensal: PLANOS[this.store.config().planoTeste].precoSugerido,
     diaVencimento: this.store.config().diaVencimentoPadrao,
     comecarEmTeste: true,
     observacoes: '',
   });
+
+  readonly planoEscolhido = computed(() => PLANOS[this.f().plano]);
+  readonly extras = computed(() => this.f().limiteAtendentes - this.planoEscolhido().limites.acessos);
+
+  /** Escolher o plano preenche acessos e valor com os do plano. */
+  escolherPlano(p: Plano): void {
+    this.f.update((f) => ({ ...f, plano: p.id, limiteAtendentes: p.limites.acessos, valorMensal: p.precoSugerido }));
+  }
 
   readonly brasil = computed(() => this.f().pais === 'Brasil');
   readonly cnpjOk = computed(() => cnpjValido(this.f().cnpj));
@@ -538,6 +571,8 @@ export class NovaEmpresaComponent {
       telefone: f.telefone,
       emailContato: f.emailContato.trim(),
       responsavel: { nome: f.respNome.trim(), email: f.respEmail.trim().toLowerCase(), telefone: f.respTelefone },
+      plano: f.plano,
+      recursosExtras: [],
       limiteAtendentes: f.limiteAtendentes,
       valorMensal: f.valorMensal,
       diaVencimento: f.diaVencimento,

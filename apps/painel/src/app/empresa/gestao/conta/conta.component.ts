@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signa
 import { AuthService } from '../../../compartilhado/auth.service';
 import { ChamadosStore } from '../../../compartilhado/chamados.store';
 import { ConfigStore } from '../../../compartilhado/config.store';
+import { CadeadoComponent } from '../../../compartilhado/componentes/cadeado.component';
+import { ChaveLimite, RECURSOS_PRONTOS, ROTULO_LIMITE, ROTULO_RECURSO, Recurso, textoLimite } from '../../../compartilhado/planos';
 
 const SITUACAO: Record<'teste' | 'ativa' | 'suspensa', string> = {
   teste: 'Em teste grátis',
@@ -15,6 +17,7 @@ const SITUACAO: Record<'teste' | 'ativa' | 'suspensa', string> = {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'md-pagina' },
+  imports: [CadeadoComponent],
   template: `
     <main class="md-main md-main-rolavel">
       <header class="md-topo">
@@ -50,6 +53,44 @@ const SITUACAO: Record<'teste' | 'ativa' | 'suspensa', string> = {
           @if (config.limiteAtingido()) {
             <p class="md-dica">Todos os acessos estão em uso. Para aumentar o limite, fale com a MoonDesk.</p>
           }
+        </section>
+
+        <section class="md-col md-cartao md-conta-plano">
+          <h2 class="md-subtitulo">Plano {{ config.plano().nome }}</h2>
+          <p class="md-suave">Suporte: {{ config.plano().suporte }}. Para trocar de plano, fale com a MoonDesk.</p>
+
+          <h3 class="md-subtitulo">Uso</h3>
+          <dl class="md-conta-dados">
+            @for (u of usoPlano(); track u.chave) {
+              <dt>{{ u.rotulo }}</dt>
+              <dd>
+                {{ u.usado }} de {{ u.limiteTexto }}
+                @if (u.limite !== null) {
+                  <span class="md-conta-barra" [class.cheia]="u.usado >= u.limite" aria-hidden="true">
+                    <i [style.width.%]="u.pct"></i>
+                  </span>
+                }
+              </dd>
+            }
+          </dl>
+
+          <h3 class="md-subtitulo">O que o plano inclui</h3>
+          <ul class="md-conta-recursos">
+            @for (r of recursos; track r) {
+              <li>
+                @if (config.tem(r)) {
+                  <span class="md-conta-tem" aria-label="Incluído">✓</span>
+                  {{ rotuloRecurso[r] }}
+                  @if (!prontos.includes(r)) {
+                    <span class="md-suave">· em breve</span>
+                  }
+                } @else {
+                  <span class="md-suave">{{ rotuloRecurso[r] }}</span>
+                  <md-cadeado [recurso]="r" [curto]="true" />
+                }
+              </li>
+            }
+          </ul>
         </section>
 
         <section class="md-col md-cartao">
@@ -119,6 +160,27 @@ const SITUACAO: Record<'teste' | 'ativa' | 'suspensa', string> = {
         height: 100%;
         background: var(--md-texto-medio);
       }
+      .md-conta-barra.cheia i {
+        background: var(--md-alarme);
+      }
+      .md-conta-recursos {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 6px;
+        font-size: 14px;
+      }
+      .md-conta-recursos li {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .md-conta-tem {
+        color: var(--md-cheia, var(--md-destaque));
+        font-weight: 700;
+      }
       .md-conta-ativo {
         margin: 0;
         padding: 10px 12px;
@@ -141,6 +203,32 @@ export class ContaComponent {
   readonly agora = signal(Date.now());
 
   readonly situacao = computed(() => SITUACAO[this.config.contrato().situacao]);
+
+  readonly recursos = Object.keys(ROTULO_RECURSO) as Recurso[];
+  readonly rotuloRecurso = ROTULO_RECURSO;
+  readonly prontos = RECURSOS_PRONTOS;
+
+  /** Uso dos limites que já existem no sistema. */
+  readonly usoPlano = computed(() => {
+    const usados: [ChaveLimite, number][] = [
+      ['acessos', this.config.acessosEmUso()],
+      ['setores', this.config.uso().setores],
+      ['etiquetas', this.config.uso().etiquetas],
+      ['atalhosEmpresa', this.config.uso().atalhosEmpresa],
+      ['contatos', this.store.contatos().length],
+    ];
+    return usados.map(([chave, usado]) => {
+      const limite = this.config.limite(chave);
+      return {
+        chave,
+        rotulo: ROTULO_LIMITE[chave],
+        usado,
+        limite,
+        limiteTexto: limite === null ? 'sem limite' : textoLimite(chave, limite),
+        pct: limite ? Math.min(100, Math.round((usado / limite) * 100)) : 0,
+      };
+    });
+  });
   readonly uso = computed(() => Math.min(100, Math.round((this.config.acessosEmUso() / this.config.contrato().limite) * 100)));
   readonly suporteAtivo = computed(() => {
     const ate = this.config.suporte().ate;

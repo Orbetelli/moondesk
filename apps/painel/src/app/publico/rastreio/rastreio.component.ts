@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
+import { map } from 'rxjs';
 import { ChamadosStore } from '../../compartilhado/chamados.store';
 import { ConfigStore } from '../../compartilhado/config.store';
 import { TemaService } from '../../compartilhado/tema.service';
@@ -25,10 +27,13 @@ export class RastreioComponent {
   readonly config = inject(ConfigStore);
   readonly tema = inject(TemaService); // aplica o tema salvo
 
-  /** Código que vem na rota /r/:codigo */
-  private readonly codigo = inject(ActivatedRoute).snapshot.paramMap.get('codigo') ?? '';
+  /** Código que vem na rota /r/:codigo (acompanha a troca de código na mesma aba). */
+  private readonly rota = inject(ActivatedRoute);
+  private readonly codigo = toSignal(this.rota.paramMap.pipe(map((p) => p.get('codigo') ?? '')), {
+    initialValue: this.rota.snapshot.paramMap.get('codigo') ?? '',
+  });
 
-  readonly chamado = computed(() => this.store.buscarPorCodigo(this.codigo));
+  readonly chamado = computed(() => this.store.buscarPorCodigo(this.codigo()));
 
   readonly etapas = computed<Etapa[]>(() => {
     const c = this.chamado();

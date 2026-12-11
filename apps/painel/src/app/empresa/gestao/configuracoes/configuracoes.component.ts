@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, ViewChild, computed, in
 import { AuthService } from '../../../compartilhado/auth.service';
 import { ChamadosStore } from '../../../compartilhado/chamados.store';
 import { ConfigStore, novoId } from '../../../compartilhado/config.store';
+import { CadeadoComponent } from '../../../compartilhado/componentes/cadeado.component';
 import { Atalho, Atendente, CORES, Cor, Papel, Prioridade, ROTULO_PAPEL, ROTULO_PRIORIDADE } from '../../../compartilhado/models';
 
 type AbaConfig = 'atalhos' | 'sla' | 'setores' | 'etiquetas' | 'motivos' | 'horario' | 'equipe';
@@ -23,6 +24,7 @@ const ROTULO_COR: Record<Cor, string> = {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'md-pagina' },
+  imports: [CadeadoComponent],
   templateUrl: './configuracoes.component.html',
 })
 export class ConfiguracoesComponent {
@@ -53,9 +55,10 @@ export class ConfiguracoesComponent {
   readonly cores = CORES.map((c) => ({ valor: c, rotulo: ROTULO_COR[c] }));
   /** Papéis que quem está logado pode dar: o gestor dá qualquer um, o supervisor só "Atendente". */
   readonly papeis = computed(() =>
-    (this.auth.pode().equipeCompleta ? (['atendente', 'supervisor', 'admin'] as Papel[]) : (['atendente'] as Papel[])).map(
-      (valor) => ({ valor, rotulo: ROTULO_PAPEL[valor] }),
-    ),
+    (this.auth.pode().equipeCompleta ? (['atendente', 'supervisor', 'admin'] as Papel[]) : (['atendente'] as Papel[]))
+      // Sem o modo supervisor no plano, não existe o papel de supervisor
+      .filter((valor) => valor !== 'supervisor' || this.config.tem('supervisor'))
+      .map((valor) => ({ valor, rotulo: ROTULO_PAPEL[valor] })),
   );
   readonly rotuloPapel = ROTULO_PAPEL;
   readonly rotuloPrioridade = ROTULO_PRIORIDADE;
@@ -123,7 +126,8 @@ export class ConfiguracoesComponent {
     const repetido = this.config.atalhosVisiveis().some((x) => x.id !== a.id && x.comando === a.comando && x.escopo === a.escopo);
     if (repetido) return this.erroAtalho.set(`Já existe um atalho /${a.comando} nesse escopo.`);
 
-    this.config.salvarAtalho({ ...a, descricao: a.descricao.trim(), conteudo: a.conteudo.trim() });
+    const erro = this.config.salvarAtalho({ ...a, descricao: a.descricao.trim(), conteudo: a.conteudo.trim() });
+    if (erro) return this.erroAtalho.set(erro);
     this.atalho.set(null);
     this.store.avisar(`Atalho /${a.comando} salvo.`);
   }
@@ -155,7 +159,8 @@ export class ConfiguracoesComponent {
   readonly novaCor = signal<Cor>('blue');
 
   adicionarSetor(): void {
-    this.config.adicionarSetor(this.novoNome(), this.novaCor());
+    const erro = this.config.adicionarSetor(this.novoNome(), this.novaCor());
+    if (erro) return this.store.avisar(erro);
     this.novoNome.set('');
   }
 
@@ -181,7 +186,8 @@ export class ConfiguracoesComponent {
   }
 
   adicionarEtiqueta(): void {
-    this.config.adicionarEtiqueta(this.novoNome(), this.novaCor());
+    const erro = this.config.adicionarEtiqueta(this.novoNome(), this.novaCor());
+    if (erro) return this.store.avisar(erro);
     this.novoNome.set('');
   }
 
@@ -251,6 +257,9 @@ export class ConfiguracoesComponent {
     }
     if (!c.setores.length) return this.erroConvite.set('Escolha pelo menos um setor.');
 
+    if (c.papel === 'supervisor' && !this.config.tem('supervisor')) {
+      return this.erroConvite.set(`O ${this.config.plano().nome} não tem o papel de supervisor.`);
+    }
     if (!this.config.convidar(c.nome, c.email, c.papel, c.setores)) {
       return this.erroConvite.set(
         `O contrato permite ${this.config.contrato().limite} acessos e todos estão em uso. Desative alguém ou fale com a MoonDesk para aumentar.`,

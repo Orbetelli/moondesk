@@ -26,11 +26,28 @@
       }
     </a>
 
-    @if (pode().supervisor) {
+    @if (pode().supervisor && config.tem('supervisor')) {
       <a class="md-nav-btn" routerLink="/supervisor" routerLinkActive="ativo" aria-label="Modo supervisor" title="Modo supervisor">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
           <rect x="2" y="4" width="20" height="13" rx="2"></rect>
           <path d="M8 21h8M12 17v4"></path>
+        </svg>
+      </a>
+    } @else if (pode().conta) {
+      <!-- Fora do plano: mostra o recurso com cadeado e leva para Minha conta, onde aparece o plano -->
+      <a
+        class="md-nav-btn md-nav-bloqueado"
+        routerLink="/conta"
+        aria-label="Modo supervisor: disponível a partir do plano Lua Nova"
+        title="Modo supervisor · disponível a partir do plano Lua Nova"
+      >
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <rect x="2" y="4" width="20" height="13" rx="2"></rect>
+          <path d="M8 21h8M12 17v4"></path>
+        </svg>
+        <svg class="md-nav-cadeado" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true">
+          <rect x="5" y="11" width="14" height="10" rx="2"></rect>
+          <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
         </svg>
       </a>
     }
@@ -96,6 +113,7 @@
   }
 
   <md-comunicado-aviso />
+  <md-flutuante />
 
   @if (store.aviso(); as aviso) {
     <div class="md-aviso" role="status"><span class="ponto"></span>{{ aviso }}</div>

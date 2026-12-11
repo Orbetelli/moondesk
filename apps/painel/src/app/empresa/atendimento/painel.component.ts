@@ -8,6 +8,7 @@ import { ChatComponent } from './chat.component';
 import { ClienteComponent } from './cliente.component';
 import { ListaChamadosComponent } from './lista-chamados.component';
 import { NovoContatoComponent } from './novo-contato.component';
+import { BotaoFlutuanteComponent } from '../estrutura/botao-flutuante.component';
 
 const CHAVE_LARGURA = 'moondesk:largura-lista';
 
@@ -23,7 +24,7 @@ function lerLargura(padrao: number): number {
 @Component({
   selector: 'md-painel',
   standalone: true,
-  imports: [ListaChamadosComponent, ChatComponent, ClienteComponent, NovoContatoComponent],
+  imports: [ListaChamadosComponent, ChatComponent, ClienteComponent, NovoContatoComponent, BotaoFlutuanteComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'md-pagina' },
   templateUrl: './painel.component.html',
@@ -44,6 +45,13 @@ export class PainelComponent {
   readonly minimo = 220;
   readonly maximo = 520;
   readonly larguraLista = signal(lerLargura(this.padrao));
+
+  constructor() {
+    // Abre direto na Fila quando não há nada em "Meus" e tem gente esperando
+    if (this.store.aba() === 'meus' && this.store.meus().length === 0 && this.store.fila().length > 0) {
+      this.store.aba.set('fila');
+    }
+  }
 
   definirLargura(px: number): void {
     const largura = Math.round(Math.min(this.maximo, Math.max(this.minimo, px)));

@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { AuthService } from '../../compartilhado/auth.service';
 import { novoId } from '../../compartilhado/config.store';
+import { LISTA_PLANOS, PLANOS, PlanoId, ROTULO_RECURSO, Recurso } from '../../compartilhado/planos';
 import {
   Alerta,
   Comunicado,
@@ -113,6 +114,15 @@ export class AdminStore {
       testesAcabando: emTeste.filter((e) => e.testeAte && diasAte(e.testeAte) <= 3),
       convitesPendentes: lista.filter((e) => e.situacao !== 'cancelada' && !e.conviteAceito),
       noLimite: lista.filter((e) => e.situacao !== 'cancelada' && e.atendentesAtivos >= e.limiteAtendentes),
+      /** Empresas (sem as canceladas) e faturamento das ativas, por plano. */
+      porPlano: LISTA_PLANOS.map((p) => {
+        const doPlano = lista.filter((e) => e.situacao !== 'cancelada' && (e.plano ?? 'crescente') === p.id);
+        return {
+          plano: p,
+          empresas: doPlano.length,
+          faturamento: doPlano.filter((e) => e.situacao === 'ativa').reduce((s, e) => s + e.valorMensal, 0),
+        };
+      }),
     };
   });
 
@@ -407,6 +417,57 @@ export class AdminStore {
     this.avisar('Limite atualizado.');
   }
 
+  // ------------------------------------------------------------ planos
+
+  /**
+   * Troca o plano do contrato. Os acessos extras continuam; o valor mensal passa a ser o informado.
+   * Não deixa descer para um plano com menos acessos que a equipe ativa.
+   */
+  trocarPlano(id: string, plano: PlanoId, valorMensal: number): boolean {
+    const e = this.porId(id);
+    if (!e) return false;
+    const atual = PLANOS[e.plano ?? 'crescente'];
+    const novo = PLANOS[plano];
+    const extras = Math.max(0, e.limiteAtendentes - atual.limites.acessos);
+    const limite = novo.limites.acessos + extras;
+    if (e.atendentesAtivos > limite) {
+      this.avisar(
+        `${e.nomeFantasia} tem ${e.atendentesAtivos} acessos ativos e o ${novo.nome} permite ${limite}. Desative alguns antes de trocar.`,
+      );
+      return false;
+    }
+    if (novo.id === atual.id && valorMensal === e.valorMensal) return true;
+    // A fatura do mês que ainda não foi paga acompanha o novo valor
+    const comp = competenciaAtual();
+    const faturas = e.faturas.map((f) => (f.competencia === comp && !f.pagaEm ? { ...f, valor: valorMensal } : f));
+    this.atualizar(id, {
+      plano,
+      limiteAtendentes: limite,
+      valorMensal,
+      faturas,
+      // Avulso que o novo plano já inclui deixa de ser avulso
+      recursosExtras: (e.recursosExtras ?? []).filter((r) => !novo.recursos.includes(r)),
+    });
+    const valor = valorMensal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    this.registrar(
+      e,
+      novo.id === atual.id ? `Mudou o valor do ${novo.nome} para ${valor}` : `Trocou o plano de ${atual.nome} para ${novo.nome} (${valor})`,
+    );
+    this.avisar(`${e.nomeFantasia}: ${novo.nome}.`);
+    this.gerarFaturas();
+    return true;
+  }
+
+  /** Libera ou tira um recurso avulso, fora do plano. */
+  alternarRecursoExtra(id: string, recurso: Recurso): void {
+    const e = this.porId(id);
+    if (!e || PLANOS[e.plano ?? 'crescente'].recursos.includes(recurso)) return;
+    const atuais = e.recursosExtras ?? [];
+    const tinha = atuais.includes(recurso);
+    this.atualizar(id, { recursosExtras: tinha ? atuais.filter((r) => r !== recurso) : [...atuais, recurso] });
+    this.registrar(e, `${tinha ? 'Tirou' : 'Liberou'} o avulso: ${ROTULO_RECURSO[recurso]}`);
+  }
+
   reenviarConvite(id: string): void {
     const e = this.porId(id);
     if (!e) return;
@@ -437,6 +498,9 @@ export class AdminStore {
     if (e.atendentesAtivos >= e.limiteAtendentes) {
       return `A empresa já usa ${e.atendentesAtivos} de ${e.limiteAtendentes} acessos. Aumente o limite no Resumo.`;
     }
+    if (dados.papel === 'supervisor' && !this.temSupervisor(e)) {
+      return `O ${PLANOS[e.plano ?? 'crescente'].nome} não tem o papel de supervisor. Troque o plano ou libere o avulso.`;
+    }
 
     const membro: MembroEquipe = {
       id: novoId(),
@@ -459,6 +523,10 @@ export class AdminStore {
     if (!e || !m || m.papel === papel) return;
     if (m.papel === 'admin' && this.gestoresAtivos(e) === 1) {
       this.avisar('A empresa precisa de pelo menos um gestor ativo.');
+      return;
+    }
+    if (papel === 'supervisor' && !this.temSupervisor(e)) {
+      this.avisar(`O ${PLANOS[e.plano ?? 'crescente'].nome} não tem o papel de supervisor.`);
       return;
     }
     this.mudarEquipe(empresaId, e.equipe.map((x) => (x.id === membroId ? { ...x, papel } : x)));
@@ -552,6 +620,11 @@ export class AdminStore {
       };
       this.atualizar(e.id, { faturas: [fatura, ...e.faturas] });
     }
+  }
+
+  /** O plano (ou um avulso) libera o papel de supervisor. */
+  private temSupervisor(e: Empresa): boolean {
+    return PLANOS[e.plano ?? 'crescente'].recursos.includes('supervisor') || (e.recursosExtras ?? []).includes('supervisor');
   }
 
   private gestoresAtivos(e: Empresa): number {

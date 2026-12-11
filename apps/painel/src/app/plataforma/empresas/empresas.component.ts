@@ -10,6 +10,7 @@ import {
   soDigitos,
 } from '../estrutura/admin.dados';
 import { AdminStore } from '../estrutura/admin.store';
+import { LISTA_PLANOS, PLANOS } from '../../compartilhado/planos';
 
 /** /admin/empresas — todas as empresas clientes, com busca e filtros. */
 @Component({
@@ -43,6 +44,13 @@ import { AdminStore } from '../estrutura/admin.store';
             <option [value]="s">{{ rotulo[s] }}</option>
           }
         </select>
+        <label class="sr-only" for="ad-filtro-plano">Plano</label>
+        <select id="ad-filtro-plano" (change)="plano.set(valor($event))">
+          <option value="">Todos os planos</option>
+          @for (p of planos; track p.id) {
+            <option [value]="p.id">{{ p.nome }}</option>
+          }
+        </select>
         <label class="sr-only" for="ad-filtro-segmento">Segmento</label>
         <select id="ad-filtro-segmento" (change)="segmento.set(valor($event))">
           <option value="">Todos os segmentos</option>
@@ -57,6 +65,7 @@ import { AdminStore } from '../estrutura/admin.store';
           <thead>
             <tr>
               <th>Empresa</th>
+              <th>Plano</th>
               <th>Segmento</th>
               <th>Cidade</th>
               <th>Responsável</th>
@@ -71,6 +80,7 @@ import { AdminStore } from '../estrutura/admin.store';
                   <a class="ad-nome" [routerLink]="['/admin/empresas', e.id]" (click)="$event.stopPropagation()">{{ e.nomeFantasia }}</a>
                   <span class="ad-sub">{{ cnpj(e.cnpj, e.pais) }}</span>
                 </td>
+                <td><span class="ad-plano-chip" [attr.data-plano]="e.plano ?? 'crescente'">{{ nomePlano(e.plano) }}</span></td>
                 <td>{{ nomeSegmento(e.segmento) }}</td>
                 <td>{{ e.cidade }}<span class="ad-sub">{{ e.estado }} · {{ e.pais }}</span></td>
                 <td>{{ e.responsavel.nome }}<span class="ad-sub">{{ e.responsavel.email }}</span></td>
@@ -92,7 +102,7 @@ import { AdminStore } from '../estrutura/admin.store';
               </tr>
             } @empty {
               <tr>
-                <td colspan="6" class="md-suave">Nenhuma empresa encontrada.</td>
+                <td colspan="7" class="md-suave">Nenhuma empresa encontrada.</td>
               </tr>
             }
           </tbody>
@@ -108,6 +118,8 @@ export class EmpresasComponent {
   readonly busca = signal('');
   readonly situacao = signal('');
   readonly segmento = signal('');
+  readonly plano = signal('');
+  readonly planos = LISTA_PLANOS;
 
   readonly rotulo = ROTULO_SITUACAO;
   readonly situacoes: Situacao[] = ['teste', 'ativa', 'suspensa', 'cancelada'];
@@ -119,6 +131,7 @@ export class EmpresasComponent {
     return this.store.empresas().filter((e) => {
       if (this.situacao() && e.situacao !== this.situacao()) return false;
       if (this.segmento() && e.segmento !== this.segmento()) return false;
+      if (this.plano() && (e.plano ?? 'crescente') !== this.plano()) return false;
       if (!termo) return true;
       const texto = [e.nomeFantasia, e.razaoSocial, e.cidade, e.responsavel.nome, e.responsavel.email]
         .join(' ')
@@ -134,13 +147,13 @@ export class EmpresasComponent {
     const cabecalho = [
       'Empresa', 'Razão social', 'CNPJ/Documento', 'Segmento', 'Cidade', 'Estado', 'País',
       'Responsável', 'E-mail do responsável', 'Telefone do responsável',
-      'Situação', 'Cliente desde', 'Teste até', 'Acessos em uso', 'Limite de acessos', 'Frases',
+      'Plano', 'Situação', 'Cliente desde', 'Teste até', 'Acessos em uso', 'Limite de acessos', 'Frases',
       ...(dono ? ['Valor mensal', 'Dia do vencimento'] : []),
     ];
     const linhas = this.lista().map((e) => [
       e.nomeFantasia, e.razaoSocial, this.cnpj(e.cnpj, e.pais), SEGMENTOS[e.segmento].rotulo, e.cidade, e.estado, e.pais,
       e.responsavel.nome, e.responsavel.email, e.responsavel.telefone,
-      ROTULO_SITUACAO[e.situacao], e.inicio.split('-').reverse().join('/'), e.testeAte ? e.testeAte.split('-').reverse().join('/') : '',
+      this.nomePlano(e.plano), ROTULO_SITUACAO[e.situacao], e.inicio.split('-').reverse().join('/'), e.testeAte ? e.testeAte.split('-').reverse().join('/') : '',
       e.atendentesAtivos, e.limiteAtendentes, e.frases.length,
       ...(dono ? [e.valorMensal.toFixed(2).replace('.', ','), e.diaVencimento] : []),
     ]);
@@ -159,6 +172,10 @@ export class EmpresasComponent {
 
   cnpj(v: string, pais: string): string {
     return pais === 'Brasil' ? formatarCnpj(v) : v;
+  }
+
+  nomePlano(p: keyof typeof PLANOS | undefined): string {
+    return PLANOS[p ?? 'crescente'].nome;
   }
 
   nomeSegmento(s: keyof typeof SEGMENTOS): string {

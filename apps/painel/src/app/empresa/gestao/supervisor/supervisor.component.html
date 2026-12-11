@@ -20,6 +20,7 @@
         </select>
       </label>
 
+      <md-botao-flutuante />
       <button type="button" class="md-btn" (click)="alternarTelaCheia()">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           @if (telaCheia()) {
@@ -65,19 +66,32 @@
       <h2 class="md-sup-cabecalho">Chamados abertos <span class="md-contador">{{ abertos().length }}</span></h2>
       <div class="md-sup-linhas">
         @for (x of abertos(); track x.c.id) {
-          <button
-            type="button"
+          <div
             class="md-sup-linha"
+            role="button"
+            tabindex="0"
+            [class.ativa]="espiandoId() === x.c.id"
             [attr.data-fase]="x.sla.fase"
-            (click)="abrir(x.c)"
-            [title]="'Abrir chamado #' + x.c.protocolo"
+            (click)="espiandoId.set(x.c.id)"
+            (keydown.enter)="espiandoId.set(x.c.id)"
+            [title]="'Espiar chamado #' + x.c.protocolo"
           >
             <md-lua [fase]="x.sla.fase" [tamanho]="22" />
             <span class="md-sup-nome">{{ x.c.contato.nome }}</span>
             <span class="md-sup-assunto">{{ x.c.assunto }}</span>
             <span class="md-sup-quem">{{ x.c.setor }} · {{ quem(x.c) }}</span>
+            <label class="md-sup-atribuir" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
+              <span class="sr-only">Atribuir chamado #{{ x.c.protocolo }}</span>
+              <select (change)="atribuir(x.c, $event)">
+                <option value="" disabled [selected]="true">Atribuir a…</option>
+                <option value="__fila">Fila de {{ x.c.setor }}</option>
+                @for (a of pessoasDoSetor(x.c.setor); track a.id) {
+                  <option [value]="a.id" [disabled]="a.id === x.c.atendenteId">{{ a.nome }}</option>
+                }
+              </select>
+            </label>
             <span class="md-sup-tempo md-contador" [style.color]="cor(x.c)">{{ x.sla.rotulo }}</span>
-          </button>
+          </div>
         } @empty {
           <div class="md-sup-vazio">
             <md-lua [fase]="'cheia'" [tamanho]="48" />
@@ -132,3 +146,7 @@
     </div>
   </div>
 </main>
+
+@if (espiandoId(); as id) {
+  <md-espiar [chamadoId]="id" (fechar)="espiandoId.set(null)" (abrir)="abrirPorId(id)" />
+}

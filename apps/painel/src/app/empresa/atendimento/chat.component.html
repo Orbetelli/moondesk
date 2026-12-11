@@ -84,7 +84,7 @@
           </div>
         }
         @if (supervisionando(c)) {
-          <button type="button" class="md-btn" (click)="store.assumir(c.id)" [title]="'Passa o chamado de ' + c.atendenteNome + ' para você'">Assumir</button>
+          <button type="button" class="md-btn" (click)="store.assumir(c.id); modo.set('mensagem')" [title]="'Passa o chamado de ' + c.atendenteNome + ' para você'">Assumir</button>
         }
         @if (store.podeMexer(c)) {
           <button type="button" class="md-btn" (click)="transferirAberto.set(true)">Transferir</button>
@@ -125,7 +125,7 @@
         <span class="md-chip"><span class="md-chip-ponto" [attr.data-cor]="e.cor"></span>{{ e.nome }}</span>
       }
 
-      <div class="md-menu-ancora">
+      <div class="md-menu-ancora" #ancoraEtiquetas>
         <button
           type="button"
           class="md-chip acao"
@@ -393,9 +393,27 @@
       <md-resolver [chamado]="c" (fechar)="resolverAberto.set(false)" />
     }
   } @else {
-    <div class="md-chat-vazio">
-      <md-lua [fase]="'cheia'" [tamanho]="72" />
-      <p>Selecione um chamado para começar.</p>
+    @let r = store.resumo();
+    <div class="md-chat-vazio md-resumo">
+      <md-lua [fase]="r.proximoSla?.fase ?? 'cheia'" [tamanho]="64" />
+
+      <div class="md-resumo-numeros" role="list" aria-label="Resumo agora">
+        <button type="button" role="listitem" (click)="store.aba.set('meus')"><strong>{{ r.meus }}</strong><span>comigo</span></button>
+        <button type="button" role="listitem" (click)="store.aba.set('meus')"><strong>{{ r.aguardando }}</strong><span>aguardando cliente</span></button>
+        <button type="button" role="listitem" (click)="store.aba.set('fila')"><strong>{{ r.fila }}</strong><span>na fila</span></button>
+        <div role="listitem" [class.alerta]="r.urgentes > 0"><strong>{{ r.urgentes }}</strong><span>perto de estourar</span></div>
+      </div>
+
+      @if (r.proximo; as p) {
+        <p class="md-resumo-proximo">
+          Próximo: <strong>{{ p.contato.nome }}</strong> · {{ p.assunto }} · resolve em <strong>{{ r.proximoSla?.rotulo }}</strong>
+        </p>
+        <button type="button" class="md-btn primario md-resumo-pegar" (click)="store.pegarProximo()">Pegar o próximo</button>
+      } @else if (r.meus + r.aguardando > 0) {
+        <p>Fila vazia. Escolha um dos seus chamados na lista.</p>
+      } @else {
+        <p>Tudo em dia: nenhum chamado na fila nem com você.</p>
+      }
     </div>
   }
 </section>

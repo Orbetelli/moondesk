@@ -42,6 +42,6 @@ export class EntrarComponent {
       this.erro.set(falha);
       return;
     }
-    await this.router.navigateByUrl(this.auth.perfil()?.trocar_senha ? '/primeiro-acesso' : '/');
+    await this.router.navigateByUrl(this.auth.paginaInicial());
   }
 }

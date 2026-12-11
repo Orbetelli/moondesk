@@ -1,5 +1,6 @@
 import { Controller, Get, Req, UseGuards } from '@nestjs/common';
 import { JwtGuard, RequisicaoAutenticada } from '../auth/jwt.guard';
+import { PoolClient } from 'pg';
 import { DbService } from '../db/db.service';
 
 export interface MembroEquipe {
@@ -11,9 +12,19 @@ export interface MembroEquipe {
   setores: string[];
 }
 
+export interface ContratoEmpresa {
+  plano: 'minguante' | 'nova' | 'crescente' | 'cheia';
+  recursosExtras: string[];
+  limiteAtendentes: number;
+  situacao: string;
+  testeAte: string | null;
+}
+
 export interface DadosEmpresa {
   nome: string;
   equipe: MembroEquipe[];
+  /** null quando a migration 003 (planos) ainda não rodou. */
+  contrato: ContratoEmpresa | null;
 }
 
 /**
@@ -25,7 +36,7 @@ export interface DadosEmpresa {
 export class EmpresaController {
   constructor(private readonly db: DbService) {}
 
-  /** GET /api/empresa → { nome, equipe } */
+  /** GET /api/empresa → { nome, equipe, contrato } */
   @Get()
   dados(@Req() req: RequisicaoAutenticada): Promise<DadosEmpresa> {
     return this.db.comoUsuario(req.usuarioId, async (cliente) => {
@@ -39,7 +50,35 @@ export class EmpresaController {
           group by p.id
           order by (p.papel = 'admin') desc, (p.papel = 'supervisor') desc, p.nome`,
       );
-      return { nome: empresa.rows[0]?.nome ?? '', equipe: equipe.rows };
+      return { nome: empresa.rows[0]?.nome ?? '', equipe: equipe.rows, contrato: await this.contrato(cliente) };
     });
+  }
+
+  /** Plano e limites do contrato (meu_contrato() da migration 003). */
+  private async contrato(cliente: PoolClient): Promise<ContratoEmpresa | null> {
+    await cliente.query('savepoint antes_contrato');
+    try {
+      const r = await cliente.query<{
+        plano: ContratoEmpresa['plano'];
+        recursos_extras: string[];
+        limite_atendentes: number;
+        situacao: string;
+        teste_ate: string | null;
+      }>('select plano, recursos_extras, limite_atendentes, situacao, teste_ate::text from meu_contrato()');
+      const c = r.rows[0];
+      return c
+        ? {
+            plano: c.plano,
+            recursosExtras: c.recursos_extras,
+            limiteAtendentes: c.limite_atendentes,
+            situacao: c.situacao,
+            testeAte: c.teste_ate,
+          }
+        : null;
+    } catch {
+      // Função ainda não existe (migration 003 não rodou): o painel segue sem travas de plano
+      await cliente.query('rollback to savepoint antes_contrato');
+      return null;
+    }
   }
 }

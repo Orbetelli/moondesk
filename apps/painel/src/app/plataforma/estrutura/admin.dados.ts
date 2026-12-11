@@ -1,5 +1,7 @@
 // Tipos, listas fixas e utilitários do painel da plataforma (/admin).
 
+import { PlanoId, Recurso } from '../../compartilhado/planos';
+
 export type Situacao = 'teste' | 'ativa' | 'suspensa' | 'cancelada';
 
 export type Segmento =
@@ -181,6 +183,11 @@ export interface Empresa {
   telefone: string;
   emailContato: string;
   responsavel: Responsavel;
+  /** Plano do contrato: define recursos e limites (compartilhado/planos.ts). */
+  plano: PlanoId;
+  /** Recursos liberados avulsos, fora do plano. */
+  recursosExtras: Recurso[];
+  /** Acessos do plano + acessos extras comprados. */
   limiteAtendentes: number;
   atendentesAtivos: number;
   situacao: Situacao;
@@ -300,6 +307,8 @@ export const SEGMENTOS: Record<Segmento, ModeloSegmento> = {
 
 export interface ConfigPlataforma {
   diasTeste: number;
+  /** Plano usado no teste grátis de empresas novas. */
+  planoTeste: PlanoId;
   limitePadrao: number;
   valorPadrao: number;
   diaVencimentoPadrao: number;
@@ -312,6 +321,7 @@ export interface ConfigPlataforma {
 export function configPadrao(): ConfigPlataforma {
   return {
     diasTeste: 14,
+    planoTeste: 'crescente',
     limitePadrao: 5,
     valorPadrao: 0,
     diaVencimentoPadrao: 10,

@@ -1,5 +1,5 @@
 import { Route } from '@angular/router';
-import { logadoGuard, painelGuard, papelGuard, plataformaDonoGuard, plataformaGuard, visitanteGuard } from './compartilhado/guards';
+import { logadoGuard, painelGuard, papelGuard, planoGuard, plataformaDonoGuard, plataformaGuard, visitanteGuard } from './compartilhado/guards';
 
 export const appRoutes: Route[] = [
   {
@@ -47,6 +47,11 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./plataforma/empresas/nova-empresa.component').then((m) => m.NovaEmpresaComponent),
       },
       {
+        path: 'planos',
+        title: 'Planos · MoonDesk',
+        loadComponent: () => import('./plataforma/paginas/planos.component').then((m) => m.PlanosComponent),
+      },
+      {
         path: 'financeiro',
         title: 'Financeiro · MoonDesk',
         canActivate: [plataformaDonoGuard],
@@ -90,7 +95,7 @@ export const appRoutes: Route[] = [
       {
         path: 'supervisor',
         title: 'Supervisor · MoonDesk',
-        canActivate: [papelGuard('admin', 'supervisor')],
+        canActivate: [papelGuard('admin', 'supervisor'), planoGuard('supervisor')],
         loadComponent: () => import('./empresa/gestao/supervisor/supervisor.component').then((m) => m.SupervisorComponent),
       },
       {

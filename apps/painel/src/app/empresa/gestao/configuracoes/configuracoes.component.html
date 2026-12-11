@@ -27,6 +27,11 @@
               <div>
                 <h2 class="md-subtitulo">Atalhos</h2>
                 <p class="md-suave">Digite / no chat para usar. As variáveis entre chaves são trocadas sozinhas.</p>
+                @if (config.limite('atalhosEmpresa') !== null) {
+                  <p class="md-dica">
+                    Atalhos da empresa: {{ config.uso().atalhosEmpresa }} de {{ config.limite('atalhosEmpresa') }} no {{ config.plano().nome }}. Os "Só eu" não contam.
+                  </p>
+                }
               </div>
               <button type="button" class="md-btn primario" (click)="novoAtalho()">Novo atalho</button>
             </div>
@@ -212,6 +217,9 @@
             </select>
             <button type="button" class="md-btn primario" (click)="adicionarSetor()" [disabled]="!novoNome().trim()">Adicionar</button>
           </div>
+          @if (config.limite('setores') !== null) {
+            <p class="md-dica">Setores: {{ config.uso().setores }} de {{ config.limite('setores') }} no {{ config.plano().nome }}.</p>
+          }
         </section>
       }
 
@@ -228,10 +236,13 @@
                 <span class="md-chip"><span class="md-chip-ponto" [attr.data-cor]="e.cor"></span>{{ e.nome }}</span>
                 <span class="md-espaco"></span>
                 <label style="display: flex; align-items: center; gap: 6px; font-size: 13px">
-                  <input type="checkbox" [checked]="!!e.sla" (change)="alternarSlaEtiqueta(e.id, $event)" />
+                  <input type="checkbox" [checked]="!!e.sla && config.tem('slaEtiqueta')" [disabled]="!config.tem('slaEtiqueta')" (change)="alternarSlaEtiqueta(e.id, $event)" />
                   SLA especial
+                  @if (!config.tem('slaEtiqueta')) {
+                    <md-cadeado recurso="slaEtiqueta" [curto]="true" />
+                  }
                 </label>
-                @if (e.sla; as s) {
+                @if (config.tem('slaEtiqueta') && e.sla; as s) {
                   <label style="display: flex; align-items: center; gap: 6px; font-size: 13px">
                     resolver em
                     <input type="number" min="1" style="width: 72px" [value]="s.resolucaoMin" [attr.aria-label]="'Minutos para resolver, etiqueta ' + e.nome" (change)="mudarSlaEtiqueta(e.id, 'resolucaoMin', $event)" />
@@ -262,6 +273,9 @@
             </select>
             <button type="button" class="md-btn primario" (click)="adicionarEtiqueta()" [disabled]="!novoNome().trim()">Adicionar</button>
           </div>
+          @if (config.limite('etiquetas') !== null) {
+            <p class="md-dica">Etiquetas: {{ config.uso().etiquetas }} de {{ config.limite('etiquetas') }} no {{ config.plano().nome }}.</p>
+          }
         </section>
       }
 

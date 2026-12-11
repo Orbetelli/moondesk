@@ -5,6 +5,8 @@ import { ConfigStore } from '../../../compartilhado/config.store';
 import { Chamado, Prioridade, ROTULO_PRIORIDADE } from '../../../compartilhado/models';
 import { COR_FASE, calcularSla } from '../../../compartilhado/sla';
 import { LuaComponent } from '../../../compartilhado/componentes/lua.component';
+import { BotaoFlutuanteComponent } from '../../estrutura/botao-flutuante.component';
+import { EspiarComponent } from './espiar.component';
 import { FatiaGrafico, GraficoComponent, TipoGrafico } from './grafico.component';
 
 type DadosGrafico = 'status' | 'fases' | 'atendentes' | 'setores' | 'prioridade' | 'motivos';
@@ -51,7 +53,7 @@ function lerGraficos(): ConfigGrafico[] {
 @Component({
   selector: 'md-supervisor',
   standalone: true,
-  imports: [LuaComponent, GraficoComponent],
+  imports: [LuaComponent, GraficoComponent, EspiarComponent, BotaoFlutuanteComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'md-pagina' },
   templateUrl: './supervisor.component.html',
@@ -62,6 +64,8 @@ export class SupervisorComponent {
   private readonly router = inject(Router);
 
   readonly setor = signal('');
+  /** Chamado aberto na gaveta "espiar" (sem sair do painel). */
+  readonly espiandoId = signal<string | null>(null);
   readonly telaCheia = signal(false);
   readonly opcoesDados = OPCOES_DADOS;
   readonly graficos = signal<ConfigGrafico[]>(lerGraficos());
@@ -209,6 +213,23 @@ export class SupervisorComponent {
     return c.status === 'aguardando_cliente' ? `${nome} · aguardando cliente` : nome;
   }
 
+  /** Pessoas ativas que atendem o setor (para o "Atribuir a…"). */
+  pessoasDoSetor(setor: string) {
+    return this.config.equipeAtiva().filter((a) => a.setores.includes(setor));
+  }
+
+  atribuir(c: Chamado, e: Event): void {
+    const sel = e.target as HTMLSelectElement;
+    if (!sel.value) return;
+    this.store.transferir(c.id, c.setor, sel.value === '__fila' ? null : sel.value, '');
+    sel.value = '';
+  }
+
+  abrirPorId(id: string): void {
+    const c = this.store.chamados().find((x) => x.id === id);
+    if (c) this.abrir(c);
+  }
+
   abrir(c: Chamado): void {
     this.store.selecionar(c.id);
     if (document.fullscreenElement) void document.exitFullscreen();
@@ -226,6 +247,11 @@ export class SupervisorComponent {
     } catch {
       /* navegador não permitiu */
     }
+  }
+
+  @HostListener('document:keydown.escape')
+  fecharEspiar(): void {
+    this.espiandoId.set(null);
   }
 
   @HostListener('document:fullscreenchange')

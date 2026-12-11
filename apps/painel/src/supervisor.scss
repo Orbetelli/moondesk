@@ -125,7 +125,7 @@ html.tema-claro {
 .md-sup-linha {
   width: 100%;
   display: grid;
-  grid-template-columns: 22px minmax(110px, 0.9fr) minmax(0, 1.4fr) minmax(0, 1fr) 64px;
+  grid-template-columns: 22px minmax(110px, 0.9fr) minmax(0, 1.4fr) minmax(0, 1fr) 140px 64px;
   gap: 12px;
   align-items: center;
   padding: 9px 16px;
@@ -152,6 +152,28 @@ html.tema-claro {
   &[data-fase='pausado'] {
     color: var(--md-texto-suave);
   }
+
+  &.ativa {
+    background: var(--md-elevado);
+    box-shadow: inset 3px 0 0 var(--md-destaque);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--md-destaque);
+    outline-offset: -2px;
+  }
+}
+
+// "Atribuir a…" em cada linha
+.md-sup-atribuir select {
+  width: 100%;
+  min-height: 32px;
+  background: var(--md-fundo);
+  border: 1px solid var(--md-borda);
+  border-radius: 8px;
+  padding: 0 8px;
+  color: inherit;
+  font-size: 12px;
 }
 
 .md-sup-nome {
@@ -394,7 +416,7 @@ svg .md-graf-fatia:hover {
   }
 
   .md-sup-linha {
-    grid-template-columns: 22px minmax(0, 1fr) 64px;
+    grid-template-columns: 22px minmax(0, 1fr) 120px 64px;
 
     .md-sup-assunto,
     .md-sup-quem {

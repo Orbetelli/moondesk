@@ -85,8 +85,11 @@
           </label>
           <label class="md-campo">
             E-mail
-            <input type="email" [value]="r.email ?? ''" (input)="editar('email', $event)" />
+            <input type="email" [value]="r.email ?? ''" (input)="editar('email', $event)" [attr.aria-invalid]="!emailOk(r.email)" />
           </label>
+          @if (!emailOk(r.email)) {
+            <span class="md-erro">E-mail inválido. Confira ou deixe em branco.</span>
+          }
           <label class="md-campo">
             Empresa
             <input [value]="r.empresa ?? ''" (input)="editar('empresa', $event)" />
@@ -115,7 +118,9 @@
 
           <div class="md-campo">
             SLA especial
-            @if (podeEditarSla()) {
+            @if (!config.tem('slaCliente')) {
+              <span style="font-weight: 400"><md-cadeado recurso="slaCliente" /></span>
+            } @else if (podeEditarSla()) {
               <label style="display: flex; align-items: center; gap: 8px; font-weight: 400">
                 <input type="checkbox" [checked]="!!r.slaEspecial" (change)="alternarSla($event)" />
                 Este cliente tem prazo próprio
@@ -132,13 +137,13 @@
                   </label>
                 </span>
                 <span class="md-suave" style="font-weight: 400">
-                  Resolver em até {{ duracao(s.resolucaoMin) }}. Vale para os próximos chamados deste cliente.
+                  Resolver em até {{ duracao(s.resolucaoMin) }}. Vale também para o chamado aberto deste cliente.
                 </span>
               }
             } @else if (r.slaEspecial; as s) {
               <span class="md-suave" style="font-weight: 400">⚡ Resolver em até {{ duracao(s.resolucaoMin) }}</span>
             }
-            @if (!r.slaEspecial) {
+            @if (!r.slaEspecial || !config.tem('slaCliente')) {
               @if (slaHerdado(); as h) {
                 <span class="md-suave" style="font-weight: 400">⚡ Herda da etiqueta {{ h.rotulo }}: resolver em até {{ duracao(h.resolucaoMin) }}</span>
               } @else {
@@ -147,7 +152,7 @@
             }
           </div>
 
-          <button type="button" class="md-btn largo" (click)="salvar()" [disabled]="r.nome.trim().length < 2">Salvar alterações</button>
+          <button type="button" class="md-btn largo" (click)="salvar()" [disabled]="r.nome.trim().length < 2 || !emailOk(r.email)">Salvar alterações</button>
           @if (dev) {
             <button type="button" class="md-btn largo" (click)="simular(r)" title="Só aparece em desenvolvimento">
               Simular mensagem deste cliente
