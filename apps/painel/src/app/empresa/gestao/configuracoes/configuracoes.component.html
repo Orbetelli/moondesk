@@ -484,6 +484,10 @@
                     <td>
                       @if (podeMudarPapel(a)) {
                         <select (change)="mudarPapel(a, $event)" [attr.aria-label]="'Papel de ' + a.nome">
+                          @if (!papelNaLista(a.papel)) {
+                            <!-- Papel que o plano não tem mais (ex.: supervisor no Lua Minguante): continua visível, mas não dá para escolher -->
+                            <option [value]="a.papel" selected disabled>{{ rotuloPapel[a.papel] }} (fora do plano)</option>
+                          }
                           @for (p of papeis(); track p.valor) {
                             <option [value]="p.valor" [selected]="p.valor === a.papel">{{ p.rotulo }}</option>
                           }

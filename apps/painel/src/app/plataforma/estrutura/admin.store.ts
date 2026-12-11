@@ -1,7 +1,7 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { AuthService } from '../../compartilhado/auth.service';
 import { novoId } from '../../compartilhado/config.store';
-import { LISTA_PLANOS, PLANOS, PlanoId, ROTULO_RECURSO, Recurso } from '../../compartilhado/planos';
+import { LISTA_PLANOS, PLANOS, PlanoId, ROTULO_RECURSO, Recurso, planoValido } from '../../compartilhado/planos';
 import {
   Alerta,
   Comunicado,
@@ -28,6 +28,44 @@ import {
   metricasVazias,
   somarDias,
 } from './admin.dados';
+
+/** Linha que a API /admin/empresas devolve. */
+interface LinhaEmpresa {
+  id: string;
+  nome: string;
+  razao_social: string | null;
+  documento: string | null;
+  segmento: string;
+  pais: string;
+  cep: string | null;
+  estado: string | null;
+  cidade: string | null;
+  endereco: string | null;
+  telefone: string | null;
+  email_contato: string | null;
+  situacao: string;
+  limite_atendentes: number;
+  inicio: string;
+  teste_ate: string | null;
+  responsavel_nome: string;
+  responsavel_email: string;
+  responsavel_telefone: string | null;
+  convite_enviado_em: string | null;
+  convite_aceito_em: string | null;
+  observacoes_internas: string | null;
+  plano: string;
+  recursos_extras: string[];
+  valor_mensal: number | string;
+  dia_vencimento: number;
+  equipe: { id: string; nome: string; email: string; papel: PapelEquipe; trocarSenha: boolean; criadoEm: string }[];
+}
+
+/** Campos da empresa que ficam no banco (os outros, como faturas e frases, ainda só no navegador). */
+const CAMPOS_NO_BANCO = new Set([
+  'nomeFantasia', 'razaoSocial', 'cnpj', 'segmento', 'pais', 'cep', 'estado', 'cidade', 'endereco', 'telefone',
+  'emailContato', 'responsavel', 'situacao', 'limiteAtendentes', 'testeAte', 'observacoes', 'conviteEnviadoEm',
+  'conviteAceito', 'plano', 'recursosExtras', 'valorMensal', 'diaVencimento',
+]);
 
 export type NovaEmpresa = Omit<
   Empresa,
@@ -58,7 +96,8 @@ function lerVistos(): string[] {
 
 /**
  * Estado do painel da plataforma (equipe MoonDesk).
- * Por enquanto fica só no navegador; cada ação vira uma chamada à API /admin depois.
+ * Empresas e contratos vêm do banco (API /admin/empresas) e cada alteração é gravada lá.
+ * Faturas, frases, comunicados e o registro ainda ficam só no navegador (próxima etapa).
  * A plataforma NUNCA lê conversas das empresas — só dados de contrato e de uso.
  */
 @Injectable({ providedIn: 'root' })
@@ -97,6 +136,86 @@ export class AdminStore {
     }
     this.rotinaDiaria();
     setInterval(() => this.rotinaDiaria(), 60_000);
+
+    // Equipe MoonDesk logada: busca as empresas no banco
+    effect(() => {
+      if (this.auth.perfil()?.plataforma) untracked(() => void this.carregar());
+      else untracked(() => this.empresas.set([]));
+    });
+  }
+
+  /** true enquanto busca as empresas no banco. */
+  readonly carregando = signal(false);
+
+  /** Busca empresas e contratos no banco. O que ainda é só do navegador (faturas, frases) é mantido. */
+  async carregar(): Promise<void> {
+    this.carregando.set(true);
+    try {
+      const linhas = await this.auth.chamar<LinhaEmpresa[]>('GET', '/admin/empresas');
+      const atuais = new Map(this.empresas().map((e) => [e.id, e]));
+      this.empresas.set(linhas.map((l) => this.deLinha(l, atuais.get(l.id))));
+      this.gerarFaturas();
+      this.rotinaDiaria();
+    } catch (erro) {
+      this.avisar(`Não foi possível buscar as empresas: ${(erro as Error).message}`);
+    } finally {
+      this.carregando.set(false);
+    }
+  }
+
+  /** Linha do banco → empresa do /admin (mantendo o que só existe no navegador). */
+  private deLinha(l: LinhaEmpresa, anterior?: Empresa): Empresa {
+    const equipe: MembroEquipe[] = l.equipe.map((p) => ({
+      id: p.id,
+      nome: p.nome,
+      email: p.email,
+      papel: p.papel,
+      ativo: true,
+      convitePendente: p.trocarSenha,
+      criadoEm: p.criadoEm,
+    }));
+    return {
+      id: l.id,
+      nomeFantasia: l.nome,
+      razaoSocial: l.razao_social ?? '',
+      cnpj: l.documento ?? '',
+      segmento: l.segmento as Empresa['segmento'],
+      pais: l.pais,
+      cep: l.cep ?? '',
+      estado: l.estado ?? '',
+      cidade: l.cidade ?? '',
+      endereco: l.endereco ?? '',
+      telefone: l.telefone ?? '',
+      emailContato: l.email_contato ?? '',
+      responsavel: { nome: l.responsavel_nome, email: l.responsavel_email, telefone: l.responsavel_telefone ?? '' },
+      plano: planoValido(l.plano) ? l.plano : 'crescente',
+      recursosExtras: l.recursos_extras as Recurso[],
+      limiteAtendentes: l.limite_atendentes,
+      // Sem ninguém cadastrado ainda: o gestor convidado (só no navegador) conta como 1
+      atendentesAtivos: equipe.length || (anterior?.equipe.length ?? 0),
+      situacao: l.situacao as Situacao,
+      inicio: l.inicio,
+      testeAte: l.teste_ate,
+      observacoes: l.observacoes_internas ?? '',
+      conviteEnviadoEm: l.convite_enviado_em,
+      conviteAceito: !!l.convite_aceito_em || equipe.some((p) => p.papel === 'admin' && !p.convitePendente),
+      chamadosMes: anterior?.chamadosMes ?? 0,
+      equipe: equipe.length ? equipe : (anterior?.equipe ?? []),
+      frases: anterior?.frases ?? [],
+      metricas: anterior?.metricas ?? metricasVazias(),
+      valorMensal: Number(l.valor_mensal),
+      diaVencimento: l.dia_vencimento,
+      faturas: anterior?.faturas ?? [],
+    };
+  }
+
+  /** Grava no banco os campos de cadastro e contrato que mudaram (o resto fica no navegador). */
+  private async salvarNoBanco(id: string, dados: Partial<Empresa>, acao?: string): Promise<void> {
+    const corpo: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(dados)) if (CAMPOS_NO_BANCO.has(k)) corpo[k] = v;
+    if (acao) corpo['acao'] = acao;
+    if (!Object.keys(corpo).length) return;
+    await this.auth.chamar<void>('PATCH', `/admin/empresas/${id}`, corpo);
   }
   private timerAviso: ReturnType<typeof setTimeout> | undefined;
 
@@ -340,9 +459,22 @@ export class AdminStore {
     return this.empresas().find((e) => e.id === id);
   }
 
-  criar(dados: NovaEmpresa): string {
+  /** Cria no banco (empresa + contrato). Devolve o id, ou null se o banco recusou (o aviso explica). */
+  async criar(dados: NovaEmpresa): Promise<string | null> {
     const { comecarEmTeste, ...resto } = dados;
     const hoje = hojeIso();
+    let linha: LinhaEmpresa;
+    try {
+      linha = await this.auth.chamar<LinhaEmpresa>('POST', '/admin/empresas', {
+        ...resto,
+        situacao: comecarEmTeste ? 'teste' : 'ativa',
+        testeAte: comecarEmTeste ? somarDias(hoje, this.config().diasTeste) : null,
+        acao: `Criou a empresa e enviou o convite para ${resto.responsavel.email}`,
+      });
+    } catch (erro) {
+      this.avisar(`Não foi possível criar a empresa: ${(erro as Error).message}`);
+      return null;
+    }
     const agora = new Date().toISOString();
     const gestor: MembroEquipe = {
       id: novoId(),
@@ -361,23 +493,15 @@ export class AdminStore {
       conteudo: a.conteudo,
       criadaPor: 'plataforma',
     }));
+    // Do banco vêm cadastro e contrato; gestor convidado e frases do segmento ficam no navegador por enquanto
     const empresa: Empresa = {
-      ...resto,
-      id: novoId(),
+      ...this.deLinha(linha),
       atendentesAtivos: 1,
-      situacao: comecarEmTeste ? 'teste' : 'ativa',
-      inicio: hoje,
-      testeAte: comecarEmTeste ? somarDias(hoje, this.config().diasTeste) : null,
-      conviteEnviadoEm: new Date().toISOString(),
-      conviteAceito: false,
-      chamadosMes: 0,
       equipe: [gestor],
       frases,
-      metricas: metricasVazias(),
-      faturas: [],
     };
-    this.empresas.update((l) => [empresa, ...l]);
-    this.registrar(empresa, `Criou a empresa e enviou o convite para ${empresa.responsavel.email}`);
+    this.empresas.update((l) => [empresa, ...l.filter((e) => e.id !== empresa.id)]);
+    this.registrar(empresa, `Criou a empresa e enviou o convite para ${empresa.responsavel.email}`, undefined, false);
     this.gerarFaturas();
     this.avisar(`${empresa.nomeFantasia} criada. Convite enviado para ${empresa.responsavel.email}.`);
     return empresa.id;
@@ -636,8 +760,19 @@ export class AdminStore {
     this.atualizar(id, { equipe, atendentesAtivos: equipe.filter((m) => m.ativo).length });
   }
 
+  /**
+   * Atualiza na tela na hora e grava no banco. Se o banco recusar, desfaz e avisa.
+   */
   private atualizar(id: string, dados: Partial<Empresa>): void {
+    const antes = this.porId(id);
     this.empresas.update((l) => l.map((e) => (e.id === id ? { ...e, ...dados } : e)));
+    if (!antes) return;
+    void this.salvarNoBanco(id, dados).catch((erro: Error) => {
+      const desfazer: Partial<Empresa> = {};
+      for (const k of Object.keys(dados) as (keyof Empresa)[]) (desfazer as Record<string, unknown>)[k] = antes[k];
+      this.empresas.update((l) => l.map((e) => (e.id === id ? { ...e, ...desfazer } : e)));
+      this.avisar(`Não foi possível salvar no banco: ${erro.message}`);
+    });
   }
 
   private registrarGeral(acao: string): void {
@@ -652,7 +787,9 @@ export class AdminStore {
     this.registro.update((l) => [item, ...l]);
   }
 
-  private registrar(e: Empresa, acao: string, por?: string): void {
+  private registrar(e: Empresa, acao: string, por?: string, enviar = true): void {
+    // Também vai para o registro do banco (a tela do registro ainda lê o do navegador)
+    if (enviar && this.porId(e.id)) void this.salvarNoBanco(e.id, {}, acao).catch(() => undefined);
     const item: RegistroAcao = {
       id: novoId(),
       em: new Date().toISOString(),

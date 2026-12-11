@@ -158,6 +158,11 @@ export class ConfiguracoesComponent {
   readonly novoNome = signal('');
   readonly novaCor = signal<Cor>('blue');
 
+  /** O papel aparece na lista de escolha? (o de supervisor some quando o plano não tem) */
+  papelNaLista(papel: Papel): boolean {
+    return this.papeis().some((p) => p.valor === papel);
+  }
+
   adicionarSetor(): void {
     const erro = this.config.adicionarSetor(this.novoNome(), this.novaCor());
     if (erro) return this.store.avisar(erro);

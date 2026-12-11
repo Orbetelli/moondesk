@@ -1,4 +1,4 @@
-import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
 import { AuthService } from './auth.service';
 import { ChaveLimite, PLANOS, PlanoId, ROTULO_LIMITE, Recurso, limiteDe, planoValido, temRecurso } from './planos';
 import { Atalho, Atendente, Contato, Cor, Etiqueta, HorarioDia, OrigemSla, Papel, PoliticaSla, Prioridade, Setor, SlaEspecial } from './models';
@@ -158,12 +158,36 @@ export class ConfigStore {
         // Saiu: não deixa a equipe e o nome da empresa para o próximo usuário
         this.empresa.set('');
         this.equipe.set([]);
+        // O próximo login espera o contrato dele, não reaproveita a espera de quem saiu
+        if (this.carga.pronta) this.carga = novaEspera();
         this.contrato.update((c) => ({ ...c, plano: 'cheia', recursosExtras: [], limite: PLANOS.cheia.limites.acessos }));
       }
     });
+
+    // Plano trocado enquanto a pessoa está logada: confere de novo ao voltar para a aba e a cada 5 minutos.
+    // Permissões e limites são calculados a partir do plano, então tudo se ajusta sozinho.
+    if (typeof document !== 'undefined') {
+      const conferir = () => {
+        const perfil = this.auth.perfil();
+        if (perfil && Date.now() - this.ultimaCarga > 30_000) void this.carregarEmpresa(perfil.id);
+      };
+      const aoVoltar = () => {
+        if (document.visibilityState === 'visible') conferir();
+      };
+      document.addEventListener('visibilitychange', aoVoltar);
+      const relogio = setInterval(conferir, 5 * 60_000);
+      inject(DestroyRef).onDestroy(() => {
+        document.removeEventListener('visibilitychange', aoVoltar);
+        clearInterval(relogio);
+      });
+    }
   }
 
+  /** Quando a empresa e o contrato foram buscados por último (evita buscar de novo em sequência). */
+  private ultimaCarga = 0;
+
   private async carregarEmpresa(meuId: string): Promise<void> {
+    this.ultimaCarga = Date.now();
     try {
       const r = await this.auth.chamar<{
         nome: string;

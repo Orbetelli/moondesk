@@ -198,7 +198,7 @@ type Edicao = Pick<Empresa, 'nomeFantasia' | 'razaoSocial' | 'cidade' | 'estado'
                 }
               </dd>
               <dt>Suporte</dt><dd>{{ planoDe(e).suporte }}</dd>
-              @if ((e.recursosExtras ?? []).length) {
+              @if (e.recursosExtras.length) {
                 <dt>Avulsos</dt><dd>{{ nomesExtras(e) }}</dd>
               }
             </dl>
@@ -234,7 +234,7 @@ type Edicao = Pick<Empresa, 'nomeFantasia' | 'razaoSocial' | 'cidade' | 'estado'
                 <div class="ad-avulsos">
                   @for (r of foraDoPlano(e); track r) {
                     <label class="ad-opcao-linha">
-                      <input type="checkbox" [checked]="(e.recursosExtras ?? []).includes(r)" (change)="store.alternarRecursoExtra(e.id, r)" />
+                      <input type="checkbox" [checked]="e.recursosExtras.includes(r)" (change)="store.alternarRecursoExtra(e.id, r)" />
                       {{ rotuloRecurso[r] }}
                       @if (!prontos.includes(r)) {
                         <span class="md-suave">· em breve</span>

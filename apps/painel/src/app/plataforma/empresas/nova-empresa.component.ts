@@ -322,7 +322,9 @@ const PASSOS = ['Identificação', 'Localização', 'Responsável', 'Contrato', 
         @if (passo() < passos.length - 1) {
           <button type="button" class="md-btn primario" (click)="avancar()">Continuar</button>
         } @else {
-          <button type="button" class="md-btn primario" (click)="criar()">Criar empresa e enviar convite</button>
+          <button type="button" class="md-btn primario" [disabled]="salvando()" (click)="criar()">
+            {{ salvando() ? 'Criando…' : 'Criar empresa e enviar convite' }}
+          </button>
         }
       </div>
     </main>
@@ -555,10 +557,14 @@ export class NovaEmpresaComponent {
     this.passo.update((p) => Math.max(0, p - 1));
   }
 
-  criar(): void {
+  /** true enquanto grava no banco (evita criar duas vezes). */
+  readonly salvando = signal(false);
+
+  async criar(): Promise<void> {
     const f = this.f();
-    if (!f.segmento) return;
-    const id = this.store.criar({
+    if (!f.segmento || this.salvando()) return;
+    this.salvando.set(true);
+    const id = await this.store.criar({
       nomeFantasia: f.nomeFantasia.trim(),
       razaoSocial: f.razaoSocial.trim(),
       cnpj: this.brasil() ? soDigitos(f.cnpj) : f.cnpj.trim(),
@@ -579,7 +585,8 @@ export class NovaEmpresaComponent {
       observacoes: f.observacoes.trim(),
       comecarEmTeste: f.comecarEmTeste,
     });
-    void this.router.navigate(['/admin/empresas', id]);
+    this.salvando.set(false);
+    if (id) void this.router.navigate(['/admin/empresas', id]);
   }
 
   private cnpjRepetido(): boolean {

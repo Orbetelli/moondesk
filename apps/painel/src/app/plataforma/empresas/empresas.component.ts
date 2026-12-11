@@ -80,7 +80,7 @@ import { LISTA_PLANOS, PLANOS } from '../../compartilhado/planos';
                   <a class="ad-nome" [routerLink]="['/admin/empresas', e.id]" (click)="$event.stopPropagation()">{{ e.nomeFantasia }}</a>
                   <span class="ad-sub">{{ cnpj(e.cnpj, e.pais) }}</span>
                 </td>
-                <td><span class="ad-plano-chip" [attr.data-plano]="e.plano ?? 'crescente'">{{ nomePlano(e.plano) }}</span></td>
+                <td><span class="ad-plano-chip" [attr.data-plano]="e.plano">{{ nomePlano(e.plano) }}</span></td>
                 <td>{{ nomeSegmento(e.segmento) }}</td>
                 <td>{{ e.cidade }}<span class="ad-sub">{{ e.estado }} · {{ e.pais }}</span></td>
                 <td>{{ e.responsavel.nome }}<span class="ad-sub">{{ e.responsavel.email }}</span></td>

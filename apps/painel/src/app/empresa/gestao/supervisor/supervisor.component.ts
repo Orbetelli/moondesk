@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, HostListener, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, computed, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { ChamadosStore } from '../../../compartilhado/chamados.store';
 import { ConfigStore } from '../../../compartilhado/config.store';
@@ -62,6 +62,11 @@ export class SupervisorComponent {
   readonly store = inject(ChamadosStore);
   readonly config = inject(ConfigStore);
   private readonly router = inject(Router);
+
+  /** Se o plano (que chega da API) não tem o modo supervisor, volta para o Atendimento. */
+  private readonly foraDoPlano = effect(() => {
+    if (!this.config.tem('supervisor')) void this.router.navigateByUrl('/');
+  });
 
   readonly setor = signal('');
   /** Chamado aberto na gaveta "espiar" (sem sair do painel). */
